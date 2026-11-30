@@ -1,17 +1,20 @@
-import {render, screen} from '@testing-library/react';
-import {expect, test} from 'vitest';
+import {cleanup, render, screen} from '@testing-library/react';
+import {afterEach, expect, test} from 'vitest';
 import App from './App';
-import {fireEvent} from '@testing-library/react';
+import {products} from './products';
 
-test('renders the main heading', () => {
+afterEach(cleanup);
+
+test('renders the Storefront heading', () => {
   render(<App />);
-  expect(screen.getByRole('heading', {level: 1})).toBeInTheDocument();
+  expect(
+    screen.getByRole('heading', {level: 1, name: 'Storefront'})
+  ).toBeInTheDocument();
 });
 
-test('counter goes up when clicked', () => {
+test('shows every product name', () => {
   render(<App />);
-  const buttons = screen.getAllByText(/Count is \d+$/m);
-  const button = buttons[0];
-  fireEvent.click(button);
-  expect(screen.getByText(/Count is 1/)).toBeInTheDocument();
+  for (const product of products) {
+    expect(screen.getByText(product.name)).toBeInTheDocument();
+  }
 });
