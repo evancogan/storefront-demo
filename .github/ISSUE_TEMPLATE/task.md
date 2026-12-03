@@ -2,7 +2,7 @@
 name: Task
 about: One small, specified piece of work for a person or an agent
 title: ''
-labels: ''
+labels: proposed
 assignees: ''
 ---
 
