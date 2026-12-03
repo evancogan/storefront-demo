@@ -3,14 +3,15 @@ import type {Product} from './products';
 
 type ProductGridProps = {
   products: Product[];
+  onAddToCart?: (product: Product) => void;
 };
 
-function ProductGrid({products}: ProductGridProps) {
+function ProductGrid({products, onAddToCart}: ProductGridProps) {
   return (
     <ul>
       {products.map(product => (
         <li key={product.id}>
-          <ProductCard product={product} />
+          <ProductCard product={product} onAddToCart={onAddToCart} />
         </li>
       ))}
     </ul>
