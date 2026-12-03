@@ -8,6 +8,8 @@
   --accent-bg: rgba(170, 59, 255, 0.1);
   --accent-border: rgba(170, 59, 255, 0.5);
   --social-bg: rgba(244, 243, 236, 0.5);
+  --button-bg: #1e3a8a;
+  --button-text: #fff;
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
 
@@ -41,6 +43,7 @@
     --accent-bg: rgba(192, 132, 252, 0.15);
     --accent-border: rgba(192, 132, 252, 0.5);
     --social-bg: rgba(47, 48, 58, 0.5);
+    --button-bg: #1d4ed8;
     --shadow:
       rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
   }
@@ -154,11 +157,68 @@ code {
   min-height: 44px;
   padding: 8px 20px;
   font: inherit;
-  color: var(--text-h);
-  background: var(--accent-bg);
-  border: 1px solid var(--accent-border);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: var(--button-text);
+  background: var(--button-bg);
+  border: 1px solid var(--button-bg);
   border-radius: 8px;
   cursor: pointer;
+}
+
+/* Glossy cover: a glass-like highlight over the deep blue. */
+.product-card button {
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.4) 0%,
+      rgba(255, 255, 255, 0.1) 49%,
+      rgba(0, 0, 0, 0.12) 50%,
+      rgba(0, 0, 0, 0.3) 100%
+    ),
+    var(--button-bg);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+    0 2px 6px rgba(0, 0, 0, 0.25);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+}
+
+/* The glimmer: light reflecting on the glass. */
+.product-card button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle 60px at 50% 50%,
+    rgba(255, 255, 255, 0.55),
+    rgba(255, 255, 255, 0.18) 40%,
+    transparent 70%
+  );
+}
+
+.product-card button:focus-visible::after,
+.product-card button:hover::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .product-card button::after {
+    transition: opacity 0.25s ease;
+  }
+
+  .product-card button:hover::after {
+    background: radial-gradient(
+      circle 60px at var(--x, 50%) var(--y, 50%),
+      rgba(255, 255, 255, 0.55),
+      rgba(255, 255, 255, 0.18) 40%,
+      transparent 70%
+    );
+  }
 }
 
 button:focus-visible {
