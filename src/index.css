@@ -158,6 +158,7 @@ code {
   padding: 8px 20px;
   font: inherit;
   position: relative;
+  isolation: isolate;
   overflow: hidden;
   color: var(--button-text);
   background: var(--button-bg);
@@ -166,17 +167,37 @@ code {
   cursor: pointer;
 }
 
-/* The glimmer: a soft light spot over the button. */
+/* Glossy cover: a glass-like highlight over the deep blue. */
+.product-card button {
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.4) 0%,
+      rgba(255, 255, 255, 0.1) 49%,
+      rgba(0, 0, 0, 0.12) 50%,
+      rgba(0, 0, 0, 0.3) 100%
+    ),
+    var(--button-bg);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+    0 2px 6px rgba(0, 0, 0, 0.25);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+}
+
+/* The glimmer: light reflecting on the glass. */
 .product-card button::after {
   content: '';
   position: absolute;
   inset: 0;
+  z-index: -1;
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(
-    circle 70px at 50% 50%,
-    rgba(255, 255, 255, 0.45),
-    transparent
+    circle 60px at 50% 50%,
+    rgba(255, 255, 255, 0.55),
+    rgba(255, 255, 255, 0.18) 40%,
+    transparent 70%
   );
 }
 
@@ -192,9 +213,10 @@ code {
 
   .product-card button:hover::after {
     background: radial-gradient(
-      circle 70px at var(--x, 50%) var(--y, 50%),
-      rgba(255, 255, 255, 0.45),
-      transparent
+      circle 60px at var(--x, 50%) var(--y, 50%),
+      rgba(255, 255, 255, 0.55),
+      rgba(255, 255, 255, 0.18) 40%,
+      transparent 70%
     );
   }
 }
