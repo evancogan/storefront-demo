@@ -8,9 +8,9 @@ type ProductGridProps = {
 
 function ProductGrid({products, onAddToCart}: ProductGridProps) {
   return (
-    <ul>
+    <ul className="product-list" role="list">
       {products.map(product => (
-        <li key={product.id}>
+        <li key={product.id} className="product-list-item">
           <ProductCard product={product} onAddToCart={onAddToCart} />
         </li>
       ))}
