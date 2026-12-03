@@ -12,7 +12,7 @@ function App() {
   }
 
   return (
-    <main>
+    <main className="storefront">
       <h1>Storefront</h1>
       <ProductGrid products={products} onAddToCart={addToCart} />
       <Cart products={cartProducts} />

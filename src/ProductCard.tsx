@@ -8,10 +8,10 @@ type ProductCardProps = {
 
 function ProductCard({product, onAddToCart}: ProductCardProps) {
   return (
-    <article>
+    <article className="product-card">
       <h2>{product.name}</h2>
       <p>{product.description}</p>
-      <p>{formatPrice(product.priceCents)}</p>
+      <p className="product-price">{formatPrice(product.priceCents)}</p>
       {onAddToCart && (
         <button
           type="button"
