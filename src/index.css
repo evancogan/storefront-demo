@@ -8,6 +8,8 @@
   --accent-bg: rgba(170, 59, 255, 0.1);
   --accent-border: rgba(170, 59, 255, 0.5);
   --social-bg: rgba(244, 243, 236, 0.5);
+  --button-bg: #1e3a8a;
+  --button-text: #fff;
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
 
@@ -41,6 +43,7 @@
     --accent-bg: rgba(192, 132, 252, 0.15);
     --accent-border: rgba(192, 132, 252, 0.5);
     --social-bg: rgba(47, 48, 58, 0.5);
+    --button-bg: #1d4ed8;
     --shadow:
       rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
   }
@@ -154,11 +157,46 @@ code {
   min-height: 44px;
   padding: 8px 20px;
   font: inherit;
-  color: var(--text-h);
-  background: var(--accent-bg);
-  border: 1px solid var(--accent-border);
+  position: relative;
+  overflow: hidden;
+  color: var(--button-text);
+  background: var(--button-bg);
+  border: 1px solid var(--button-bg);
   border-radius: 8px;
   cursor: pointer;
+}
+
+/* The glimmer: a soft light spot over the button. */
+.product-card button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    circle 70px at 50% 50%,
+    rgba(255, 255, 255, 0.45),
+    transparent
+  );
+}
+
+.product-card button:focus-visible::after,
+.product-card button:hover::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .product-card button::after {
+    transition: opacity 0.25s ease;
+  }
+
+  .product-card button:hover::after {
+    background: radial-gradient(
+      circle 70px at var(--x, 50%) var(--y, 50%),
+      rgba(255, 255, 255, 0.45),
+      transparent
+    );
+  }
 }
 
 button:focus-visible {
