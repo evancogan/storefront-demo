@@ -21,8 +21,9 @@ with Vitest. It was created from `react-demo-template`.
 
 ## Rules
 
-- Work on one issue at a time, on a branch named `issue-<number>`. Never
-  commit to `main`.
+- Work on one issue at a time. Start it with `bash scripts/start-issue.sh <number>`
+  from an up-to-date `main` checkout. The script checks the issue before
+  creating its branch. Never commit to `main`.
 - Only change the files listed in the issue's "Where" section.
 - Only change a test if the issue's "Where" lists the test file and says which tests change and why. Never edit or delete a test just to make it pass. If a test looks wrong and the issue doesn't cover it, stop and say so.
 - Don't add, remove or upgrade packages unless the issue asks for it.
