@@ -3,8 +3,9 @@ name: Issue description
 on:
   issues:
     types: [opened, edited, reopened, labeled, unlabeled]
-  pull_request_target:
-    types: [opened, edited, synchronize, reopened]
+  workflow_run:
+    workflows: [PR description]
+    types: [completed]
 
 permissions:
   contents: read
@@ -164,7 +165,7 @@ jobs:
 
   readiness:
     if: >-
-      (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request') ||
       (github.event_name == 'issues' && github.event.label.name == 'ready')
     runs-on: ubuntu-26.04
     permissions:
@@ -182,12 +183,23 @@ jobs:
               const matches = [...(body ?? '').matchAll(/^Closes #([1-9][0-9]*)[ \t]*\r?$/gm)];
               return matches.length === 1 ? Number(matches[0][1]) : null;
             };
-            const eventPR = context.payload.pull_request;
-            const pulls = eventPR ? [eventPR] : (
-              await github.paginate(github.rest.pulls.list, {
+            const run = context.payload.workflow_run;
+            let pulls;
+            if (!run) {
+              pulls = (await github.paginate(github.rest.pulls.list, {
                 ...repo, state: 'open', base: 'main', per_page: 100,
-              })
-            ).filter(pr => linkedIssue(pr.body) === context.issue.number);
+              })).filter(pr => linkedIssue(pr.body) === context.issue.number);
+            } else if (run.pull_requests?.length) {
+              pulls = run.pull_requests;
+            } else if (run.head_repository && run.head_branch) {
+              // GitHub can omit associated PRs for fork branches.
+              pulls = (await github.paginate(github.rest.pulls.list, {
+                ...repo, state: 'open', base: 'main', per_page: 100,
+                head: `${run.head_repository.owner.login}:${run.head_branch}`,
+              })).filter(pr => pr.head.repo?.id === run.head_repository.id);
+            } else {
+              throw new Error('Cannot identify the pull request for this workflow run');
+            }
 
             for (const candidate of pulls) {
               const { data: pr } = await github.rest.pulls.get({
