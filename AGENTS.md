@@ -44,6 +44,10 @@ with Vitest. It was created from `react-demo-template`.
 - Only work on issues labeled `ready`. If an issue isn't labeled `ready`,
   stop and say so.
 - When you write an issue, label it `proposed`, never `ready`.
+- Include an `## AI attribution` section in every issue and pull request you
+  open. Fill in `Agent:` with the tool and `Model:` with the model name exposed
+  by that tool. If the tool does not expose it, use
+  `Model: Not exposed by the tool`.
 
 ## When to stop and ask
 
