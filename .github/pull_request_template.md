@@ -16,3 +16,10 @@ Tick only what you verified. If you leave an item unticked, put the reason in pa
 - [ ] Tests cover the change, and no test was edited just to make it pass
 - [ ] `/code-review` ran and its findings are listed above (required over 100 changed lines, not counting `package-lock.json` or Markdown)
 - [ ] `npm run check` passes locally
+
+## AI attribution
+
+<!-- Required for AI agent submissions. Use the model name exposed by your tool. If it is unavailable, write "Not exposed by the tool". Humans who used no AI can omit this section. -->
+
+Agent: <tool name>
+Model: <model name>
