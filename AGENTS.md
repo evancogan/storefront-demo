@@ -48,6 +48,13 @@ with Vitest. It was created from `react-demo-template`.
   open. Fill in `Agent:` with the tool and `Model:` with the model name exposed
   by that tool. If the tool does not expose it, use
   `Model: Not exposed by the tool`.
+- Make every issue and pull request you open show up in @evancogan's GitHub
+  lists ("Assigned to me", "Mentions me", "Review requests"):
+  - Mention `@evancogan` in the body of every issue and pull request.
+  - Assign every issue and pull request to `evancogan`.
+  - Request `evancogan` as a reviewer on every pull request. If GitHub refuses
+    because the pull request author is the same account, say so in the
+    description and rely on the mention and assignment.
 
 ## When to stop and ask
 
