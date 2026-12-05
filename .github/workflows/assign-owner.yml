@@ -1,0 +1,42 @@
+name: Assign owner
+
+# Makes every new issue and pull request show up in the owner's GitHub lists
+# ("Assigned to me", "Mentions me", "Review requests"). Nothing from the
+# repository is checked out and no event text is run as code.
+
+on:
+  issues:
+    types: [opened]
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+env:
+  OWNER_LOGIN: evancogan
+
+jobs:
+  assign:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Assign, mention and request review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          IS_PR: ${{ github.event_name == 'pull_request_target' }}
+          AUTHOR: ${{ github.event.issue.user.login || github.event.pull_request.user.login }}
+        run: |
+          gh api -X POST "repos/$REPO/issues/$NUMBER/assignees" \
+            -f "assignees[]=$OWNER_LOGIN"
+
+          gh api -X POST "repos/$REPO/issues/$NUMBER/comments" \
+            -f body="@$OWNER_LOGIN: assigned to you automatically."
+
+          # GitHub does not allow a pull request's author to review it.
+          if [ "$IS_PR" = "true" ] && [ "$AUTHOR" != "$OWNER_LOGIN" ]; then
+            gh api -X POST "repos/$REPO/pulls/$NUMBER/requested_reviewers" \
+              -f "reviewers[]=$OWNER_LOGIN"
+          fi
