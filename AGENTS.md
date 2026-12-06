@@ -39,6 +39,8 @@ with Vitest. It was created from `react-demo-template`.
   Markdown files, run `/code-review` before opening the pull request. Fix what
   it finds, or say in the description why you didn't, and list its findings
   under "What changed".
+- End the message of every commit an AI tool contributed to with a
+  `Co-authored-by` trailer (see "Commit attribution" below).
 - Never force-push. If a push is rejected, stop and say so.
 - Never merge a pull request. A human merges after review.
 - Only work on issues labeled `ready`. If an issue isn't labeled `ready`,
@@ -55,6 +57,27 @@ with Vitest. It was created from `react-demo-template`.
   - Request `evancogan` as a reviewer on every pull request. If GitHub refuses
     because the pull request author is the same account, say so in the
     description and rely on the mention and assignment.
+
+## Commit attribution
+
+An AI tool that contributed to a commit gets credit through a trailer on that
+commit: `Co-authored-by: Name <email>`, in the message's last paragraph, after a
+blank line. Use the tool's own GitHub-linked identity, for example:
+
+```
+Co-authored-by: Claude <noreply@anthropic.com>
+Co-authored-by: Codex <267193182+codex@users.noreply.github.com>
+```
+
+- Credit only tools that contributed. Don't copy a trailer from another commit.
+- A commit a human wrote alone needs no trailer, and a pull request with no
+  `Agent:` in its AI attribution section isn't checked.
+- When a pull request declares an `Agent:`, the PR description check requires
+  every commit in it (merge commits aside) to carry a well-formed trailer. It
+  doesn't check whose identity it is.
+- Squash merges: GitHub keeps trailers from the commits, but CI can't see the
+  final message. Whoever merges checks that every `Co-authored-by` trailer is
+  still in it.
 
 ## When to stop and ask
 

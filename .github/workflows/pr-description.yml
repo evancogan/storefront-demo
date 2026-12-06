@@ -85,6 +85,56 @@ jobs:
 
           exit "$errors"
 
+      - name: Check AI-assisted commits have a co-author trailer
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          body=$(printf '%s\n' "$PR_BODY" | tr -d '\r')
+          agent=$(printf '%s\n' "$body" | awk '
+            /^## AI attribution[[:space:]]*$/ { in_section = 1; next }
+            /^## / { in_section = 0 }
+            in_section { print }
+          ' | sed -nE 's/^Agent:[[:space:]]*([^[:space:]<>].*)$/\1/p' | head -n 1)
+          if [ -z "$agent" ]; then
+            echo "No AI agent declared, so no co-author trailers are required."
+            exit 0
+          fi
+
+          # --paginate follows every page. Merge commits are generated, so skipped.
+          commits=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER/commits?per_page=100" --paginate \
+            --jq '.[] | select((.parents | length) < 2) | [.sha[0:7], (.commit.message | @base64)] | @tsv')
+          if [ -z "$commits" ]; then
+            echo "::error::Could not read this pull request's commits."
+            exit 1
+          fi
+
+          shopt -s nocasematch
+          trailer='^co-authored-by: [^<>]*[^<> ] <[^<> ]+@[^<> ]+>[[:space:]]*$'
+          errors=0
+          while IFS=$'\t' read -r sha encoded; do
+            msg=$(printf '%s' "$encoded" | base64 -d | tr -d '\r')
+            paras=$(awk -v RS= 'END { print NR }' <<< "$msg")
+            last=$(awk -v RS= '{ p = $0 } END { print p }' <<< "$msg")
+            total=$(grep -ciE '^co-authored-by:' <<< "$msg" || true)
+            good=0
+            bad=0
+            if [ "$paras" -ge 2 ]; then
+              while IFS= read -r line; do
+                [[ $line =~ ^co-authored-by: ]] || continue
+                if [[ $line =~ $trailer ]]; then good=$((good + 1)); else bad=$((bad + 1)); fi
+              done <<< "$last"
+            fi
+            if [ "$good" -eq 0 ] || [ "$bad" -gt 0 ] || [ "$total" -ne $((good + bad)) ]; then
+              echo "::error::Commit $sha needs a 'Co-authored-by: Name <email>' trailer for the AI tool that contributed (this pull request declares Agent: $agent). Put it in the last paragraph after a blank line, e.g. 'Co-authored-by: Claude <noreply@anthropic.com>'."
+              errors=1
+            fi
+          done <<< "$commits"
+          exit "$errors"
+
       - name: Check templates only change when the issue asks
         if: ${{ !cancelled() }}
         env:
