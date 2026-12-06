@@ -39,6 +39,7 @@ with Vitest. It was created from `react-demo-template`.
   Markdown files, run `/code-review` before opening the pull request. Fix what
   it finds, or say in the description why you didn't, and list its findings
   under "What changed".
+- Credit AI tools in commits as described under "Commit attribution" below.
 - Never force-push. If a push is rejected, stop and say so.
 - Never merge a pull request. A human merges after review.
 - Only work on issues labeled `ready`. If an issue isn't labeled `ready`,
@@ -55,6 +56,54 @@ with Vitest. It was created from `react-demo-template`.
   - Request `evancogan` as a reviewer on every pull request. If GitHub refuses
     because the pull request author is the same account, say so in the
     description and rely on the mention and assignment.
+
+## Commit attribution
+
+Every commit an AI tool contributed to ends with a `Co-authored-by` trailer for
+each tool that contributed to that commit, so GitHub credits it:
+
+```
+Fix the cart total
+
+Why the total was wrong.
+
+Co-authored-by: Claude <noreply@anthropic.com>
+Co-authored-by: Codex <267193182+codex@users.noreply.github.com>
+```
+
+- Format: `Co-authored-by: Name <email>`, one per line, in the message's last
+  paragraph, after a blank line. Nothing may follow the trailers except other
+  trailers.
+- Credit only tools that contributed to that commit. Don't credit a tool
+  because of an account name, and don't copy a trailer from another commit.
+- Use the tool's identity from the table. A name may carry a model suffix
+  (`Claude Sonnet 5.5 <noreply@anthropic.com>`); the email must match exactly.
+- A commit a human wrote alone needs no trailer. List its SHA after
+  `Human-only commits:` in the pull request's AI attribution section.
+- Name every contributing tool in the pull request's `Agent:` line, separated
+  by commas (`Agent: Claude Code, Codex`).
+
+| Tool   | Co-author trailer identity                         |
+| ------ | -------------------------------------------------- |
+| Claude | `Claude <noreply@anthropic.com>`                   |
+| Codex  | `Codex <267193182+codex@users.noreply.github.com>` |
+
+The source of truth is `AI_COAUTHORS` in `.github/workflows/pr-description.yml`.
+To support a new tool, add one line there (`Match | Name <email>`) using the
+tool's GitHub-linked identity, and add it to this table. The PR description
+check fails, with a message saying what to fix, when a declared tool has no
+identity, a trailer is missing or malformed, or a commit credits a tool the
+pull request doesn't declare. Its examples run in the same workflow.
+
+GitHub's "Squash and merge" builds a new message and keeps `Co-authored-by`
+trailers from the commits, but CI can't see that message. The human merging
+checks that the final message still has every trailer before confirming.
+Whether GitHub links a new identity (and lists it as a contributor) can only be
+checked after attributed commits reach `main`; report anything it doesn't link.
+
+The check blocks merging only if it's a required status check: in the
+repository's Settings → Rules (or Branches) → branch protection for `main`,
+require the `description` check from the "PR description" workflow.
 
 ## When to stop and ask
 

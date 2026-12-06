@@ -12,6 +12,15 @@ permissions:
 jobs:
   description:
     runs-on: ubuntu-26.04
+    env:
+      # Supported AI tools and their GitHub-linked co-author identities. One per
+      # line: `Match | Name <email>`. `Match` is a single word looked for in the
+      # pull request's `Agent:` value (case-insensitive, whole word). The email
+      # identifies the tool in commit trailers. To support a new tool, add a line
+      # here; no other change is needed. Keep AGENTS.md's list in step.
+      AI_COAUTHORS: |
+        Claude | Claude <noreply@anthropic.com>
+        Codex | Codex <267193182+codex@users.noreply.github.com>
     steps:
       # Only for reading the pull request template, from the base branch, so a
       # pull request that edits the template can't change what's checked.
@@ -84,6 +93,281 @@ jobs:
           fi
 
           exit "$errors"
+
+      # The commit trailer rules live in one function, so the examples below
+      # and the real check run exactly the same code.
+      - name: Define the co-author trailer rules
+        run: |
+          cat > "$RUNNER_TEMP/coauthor-lib.sh" <<'LIB'
+          shopt -s nocasematch
+
+          trim() {
+            local s=$1
+            s=${s#"${s%%[![:space:]]*}"}
+            s=${s%"${s##*[![:space:]]}"}
+            printf '%s' "$s"
+          }
+
+          identity_re='^([^<>]*[^<> ]) <([^<> ]+@[^<> ]+)>$'
+          trailer_re='^co-authored-by: ([^<>]*[^<> ]) <([^<> ]+@[^<> ]+)>[[:space:]]*$'
+
+          # Reads $AI_COAUTHORS into map_match, map_name and map_email.
+          load_map() {
+            map_match=(); map_name=(); map_email=()
+            local line key ident
+            while IFS= read -r line; do
+              [[ -n $(trim "$line") ]] || continue
+              key=$(trim "${line%%|*}")
+              ident=$(trim "${line#*|}")
+              if [[ $line != *'|'* || ! $key =~ ^[A-Za-z0-9]+$ || ! $ident =~ $identity_re ]]; then
+                echo "::error::AI_COAUTHORS entry '$line' must look like 'Match | Name <email>', with a one-word Match."
+                return 1
+              fi
+              map_match+=("${key,,}"); map_name+=("${BASH_REMATCH[1]}"); map_email+=("${BASH_REMATCH[2],,}")
+            done <<< "$AI_COAUTHORS"
+          }
+
+          # Index of the tool whose Match word appears in $1.
+          find_tool() {
+            local text=" ${1,,} " i re
+            for i in "${!map_match[@]}"; do
+              re="[^a-z0-9]${map_match[$i]}[^a-z0-9]"
+              if [[ $text =~ $re ]]; then echo "$i"; return 0; fi
+            done
+            return 1
+          }
+
+          # Index of the tool that owns email $1.
+          find_email() {
+            local i
+            for i in "${!map_email[@]}"; do
+              if [[ ${map_email[$i]} == "${1,,}" ]]; then echo "$i"; return 0; fi
+            done
+            return 1
+          }
+
+          in_list() {
+            local needle=$1 x
+            shift
+            for x in "$@"; do [[ $x == "$needle" ]] && return 0; done
+            return 1
+          }
+
+          # Reads one commit message. Sets msg_errors, msg_warnings and msg_found
+          # (the indexes of the AI tools whose trailers are valid).
+          check_message() {
+            msg_errors=(); msg_warnings=(); msg_found=()
+            local msg paras last total in_last=0 line name email i
+            msg=$(printf '%s\n' "$1" | tr -d '\r')
+            paras=$(awk -v RS= 'END { print NR }' <<< "$msg")
+            last=$(awk -v RS= '{ p = $0 } END { print p }' <<< "$msg")
+            total=$(grep -ciE '^co-authored-by:' <<< "$msg" || true)
+            if [ "$paras" -ge 2 ]; then
+              in_last=$(grep -ciE '^co-authored-by:' <<< "$last" || true)
+            fi
+            if [ "$total" -gt "$in_last" ]; then
+              msg_errors+=("a Co-authored-by line is not in the message's final paragraph, so GitHub ignores it. Put a blank line before the trailers and keep them at the end.")
+            fi
+            [ "$paras" -ge 2 ] || return 0
+            while IFS= read -r line; do
+              [[ $line =~ ^co-authored-by: ]] || continue
+              if [[ ! $line =~ $trailer_re ]]; then
+                msg_errors+=("malformed trailer '$line'. Use 'Co-authored-by: Name <email>'.")
+                continue
+              fi
+              name=${BASH_REMATCH[1]}; email=${BASH_REMATCH[2]}
+              if i=$(find_email "$email"); then
+                if [[ ${name,,} == "${map_name[$i]}"* ]]; then
+                  msg_found+=("$i")
+                else
+                  msg_errors+=("'$name <$email>' has the wrong name for that email. Use '${map_name[$i]} <${map_email[$i]}>'.")
+                fi
+              elif i=$(find_tool "$name"); then
+                msg_errors+=("'$name <$email>' looks like ${map_name[$i]} but not with its registered email. Use '${map_name[$i]} <${map_email[$i]}>'.")
+              else
+                msg_warnings+=("co-author '$name <$email>' is not a supported AI identity, so it is not checked. If it is an AI tool, add it to AI_COAUTHORS in .github/workflows/pr-description.yml.")
+              fi
+            done <<< "$last"
+          }
+
+          # evaluate AGENT HUMAN_SHAS, with the commits as one JSON object
+          # ({sha, message}) per line on stdin. Prints annotations, returns 1
+          # if anything is wrong.
+          evaluate() {
+            local agent=$1 humans=$2 errors=0 part i d h e w line sha short msg is_human found_any
+            local -a declared=() credited=() commits=() human=() shas=() required=()
+            load_map || return 1
+            mapfile -t commits
+
+            if [[ -n $agent ]]; then
+              while IFS= read -r part; do
+                part=$(trim "$part")
+                [[ -n $part ]] || continue
+                if i=$(find_tool "$part"); then
+                  in_list "$i" "${declared[@]}" || declared+=("$i")
+                else
+                  echo "::error::Agent '$part' has no co-author identity, so its commits can't be checked. Add a line 'Match | Name <email>' to AI_COAUTHORS in .github/workflows/pr-description.yml with the tool's GitHub-linked identity. Don't invent one."
+                  errors=1
+                fi
+              done < <(sed -E 's/[[:space:]]+(and|with)[[:space:]]+/,/Ig; s/[;+&\/]/,/g' <<< "$agent" | tr ',' '\n')
+            fi
+            for d in "${declared[@]}"; do required+=("${map_name[$d]} <${map_email[$d]}>"); done
+
+            # Merge commits (more than one parent) are generated, not authored.
+            local -a kept=()
+            for line in "${commits[@]}"; do
+              [ "$(jq -r '.parents // 1' <<< "$line")" -le 1 ] || continue
+              kept+=("$line")
+              shas+=("$(jq -r .sha <<< "$line")")
+            done
+            commits=("${kept[@]}")
+            read -ra human <<< "${humans//,/ }"
+            for h in "${human[@]}"; do
+              found_any=0
+              for sha in "${shas[@]}"; do [[ $h =~ ^[0-9a-f]{7,40}$ && $sha == "$h"* ]] && found_any=1; done
+              if [ "$found_any" -eq 0 ]; then
+                echo "::error::'Human-only commits' lists '$h', which is not a commit (7 or more hex characters of its SHA) in this pull request."
+                errors=1
+              fi
+            done
+
+            for line in "${commits[@]}"; do
+              sha=$(jq -r .sha <<< "$line")
+              msg=$(jq -r .message <<< "$line")
+              short=${sha:0:7}
+              check_message "$msg"
+              for e in "${msg_errors[@]}"; do echo "::error::Commit $short: $e"; errors=1; done
+              for w in "${msg_warnings[@]}"; do echo "::warning::Commit $short: $w"; done
+              is_human=0
+              for h in "${human[@]}"; do [[ $h =~ ^[0-9a-f]{7,40}$ && $sha == "$h"* ]] && is_human=1; done
+              for i in "${msg_found[@]}"; do
+                credited+=("$i")
+                if ! in_list "$i" "${declared[@]}"; then
+                  echo "::error::Commit $short credits ${map_name[$i]}, but this pull request's AI attribution doesn't declare it. Only credit tools that contributed. If ${map_name[$i]} did, add it to 'Agent:'; if not, remove the trailer."
+                  errors=1
+                fi
+              done
+              if [ "$is_human" -eq 1 ] && [ "${#msg_found[@]}" -gt 0 ]; then
+                echo "::error::Commit $short is listed under 'Human-only commits' but has an AI co-author trailer. Remove one or the other."
+                errors=1
+              fi
+              if [ "$is_human" -eq 0 ] && [ "${#declared[@]}" -gt 0 ] && [ "${#msg_found[@]}" -eq 0 ]; then
+                echo "::error::Commit $short has no AI co-author trailer, but this pull request declares AI assistance. Add a blank line and then a trailer for each tool that contributed to it (declared: ${required[*]}). If a human wrote it alone, list its SHA after 'Human-only commits:' in the AI attribution section."
+                errors=1
+              fi
+            done
+
+            for d in "${declared[@]}"; do
+              if ! in_list "$d" "${credited[@]}"; then
+                echo "::error::The AI attribution declares ${map_name[$d]}, but no commit has a valid '${map_name[$d]} <${map_email[$d]}>' co-author trailer."
+                errors=1
+              fi
+            done
+            return "$errors"
+          }
+          LIB
+
+      - name: Check the co-author trailer examples
+        run: |
+          source "$RUNNER_TEMP/coauthor-lib.sh"
+          failures=0
+
+          sha() { local s; printf -v s '%*s' 40 ''; echo "${s// /$1}"; }
+          commit() { jq -nc --arg sha "$(sha "$1")" --arg message "$2" '{sha: $sha, message: $message}'; }
+
+          CLAUDE='Co-authored-by: Claude <noreply@anthropic.com>'
+          CODEX='Co-authored-by: Codex <267193182+codex@users.noreply.github.com>'
+
+          # expect NAME pass|fail TEXT AGENT HUMAN_SHAS COMMIT...
+          # TEXT must appear in the output (use '' for none).
+          expect() {
+            local name=$1 want=$2 text=$3 agent=$4 humans=$5 out status
+            shift 5
+            status=0
+            out=$(printf '%s\n' "$@" | evaluate "$agent" "$humans" 2>&1) || status=$?
+            if [ "$want" = pass ] && { [ "$status" -ne 0 ] || [[ $out == *'::error::'* ]]; }; then
+              echo "::error::Example '$name' should pass but failed:"; echo "$out"; failures=1
+            elif [ "$want" = fail ] && { [ "$status" -eq 0 ] || [[ $out != *"$text"* ]]; }; then
+              echo "::error::Example '$name' should fail with '$text' but gave status $status:"; echo "$out"; failures=1
+            else
+              echo "ok: $name"
+            fi
+          }
+
+          expect 'Claude commit' pass '' 'Claude Code' '' \
+            "$(commit 1 $'Add a thing\n\nWhy.\n\n'"$CLAUDE")"
+          expect 'Claude trailer with a model name, other trailers, any case' pass '' 'Claude Code' '' \
+            "$(commit 1 $'Add a thing\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>\nClaude-Session: x')"
+          expect 'Codex commit' pass '' 'Codex' '' \
+            "$(commit 1 $'Fix a thing\n\n'"$CODEX")"
+          expect 'two tools on one commit' pass '' 'Claude Code and Codex' '' \
+            "$(commit 1 $'Pair work\n\n'"$CLAUDE"$'\n'"$CODEX")"
+          expect 'mixed agents, each credited on the commits it worked on' pass '' 'Claude Code, Codex' '' \
+            "$(commit 1 $'One\n\n'"$CLAUDE")" "$(commit 2 $'Two\n\n'"$CODEX")"
+          expect 'human-only commit needs no trailer' pass '' 'Claude Code' '2222222' \
+            "$(commit 1 $'One\n\n'"$CLAUDE")" "$(commit 2 $'Typo fix by a person')"
+          expect 'no AI declared, no trailers' pass '' '' '' \
+            "$(commit 1 'Human work')"
+          expect 'a non-AI co-author only warns' pass '' '' '' \
+            "$(commit 1 $'Pairing\n\nCo-authored-by: Sam Lee <sam@example.com>')"
+
+          merge=$(jq -nc --arg sha "$(sha 3)" '{sha: $sha, parents: 2, message: "Merge branch main"}')
+          expect 'merge commit needs no trailer' pass '' 'Claude Code' '' \
+            "$(commit 1 $'One\n\n'"$CLAUDE")" "$merge"
+
+          expect 'missing trailer' fail 'has no AI co-author trailer' 'Claude Code' '' \
+            "$(commit 1 $'One\n\nNo trailer here')"
+          expect 'no blank line before the trailer' fail 'final paragraph' 'Claude Code' '' \
+            "$(commit 1 $'One\nCo-authored-by: Claude <noreply@anthropic.com>')"
+          expect 'trailer not last' fail 'final paragraph' 'Claude Code' '' \
+            "$(commit 1 $'One\n\n'"$CLAUDE"$'\n\nSigned off later')"
+          expect 'malformed trailer, no angle brackets' fail 'malformed trailer' 'Claude Code' '' \
+            "$(commit 1 $'One\n\nCo-authored-by: Claude noreply@anthropic.com')"
+          expect 'wrong email for a known tool' fail 'registered email' 'Codex' '' \
+            "$(commit 1 $'One\n\nCo-authored-by: Codex <codex@example.com>')"
+          expect 'wrong name for a known email' fail 'wrong name' 'Claude Code' '' \
+            "$(commit 1 $'One\n\nCo-authored-by: Assistant <noreply@anthropic.com>')"
+          expect 'unsupported agent' fail 'has no co-author identity' 'ChatGPT' '' \
+            "$(commit 1 $'One\n\nBody')"
+          expect 'tool credited but not declared' fail "doesn't declare it" 'Claude Code' '' \
+            "$(commit 1 $'One\n\n'"$CLAUDE"$'\n'"$CODEX")"
+          expect 'AI trailer with no declaration' fail "doesn't declare it" '' '' \
+            "$(commit 1 $'One\n\n'"$CLAUDE")"
+          expect 'declared tool credited nowhere' fail 'no commit has a valid' 'Claude Code, Codex' '' \
+            "$(commit 1 $'One\n\n'"$CLAUDE")"
+          expect 'human-only commit with an AI trailer' fail 'human-only' 'Claude Code' '1111111' \
+            "$(commit 1 $'One\n\n'"$CLAUDE")"
+          expect 'human-only SHA not in the pull request' fail 'is not a commit' 'Claude Code' '9999999' \
+            "$(commit 1 $'One\n\n'"$CLAUDE")"
+
+          exit "$failures"
+
+      - name: Check commits have the AI co-author trailers
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          source "$RUNNER_TEMP/coauthor-lib.sh"
+          body=$(printf '%s\n' "$PR_BODY" | tr -d '\r')
+          attribution=$(printf '%s\n' "$body" | awk '
+            /^## AI attribution[[:space:]]*$/ { in_section = 1; next }
+            /^## / { in_section = 0 }
+            in_section { print }
+          ')
+          agent=$(sed -nE 's/^Agent:[[:space:]]*([^[:space:]].*)$/\1/p' <<< "$attribution" | sed -E 's/[[:space:]]+$//' | head -n 1)
+          humans=$(sed -nE 's/^Human-only commits:[[:space:]]*([^[:space:]].*)$/\1/p' <<< "$attribution" | head -n 1)
+
+          # --paginate follows every page; the API lists at most 250 commits.
+          gh api "repos/$GH_REPO/pulls/$PR_NUMBER/commits?per_page=100" --paginate \
+            --jq '.[] | {sha: .sha, parents: (.parents | length), message: .commit.message} | tojson' > "$RUNNER_TEMP/commits.ndjson"
+          if [ ! -s "$RUNNER_TEMP/commits.ndjson" ]; then
+            echo "::error::Could not read this pull request's commits."
+            exit 1
+          fi
+          evaluate "$agent" "$humans" < "$RUNNER_TEMP/commits.ndjson"
 
       - name: Check templates only change when the issue asks
         if: ${{ !cancelled() }}
