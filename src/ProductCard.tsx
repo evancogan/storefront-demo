@@ -24,6 +24,7 @@ function ProductCard({product, onAddToCart}: ProductCardProps) {
       <p className="product-price">{formatPrice(product.priceCents)}</p>
       {onAddToCart && (
         <button
+          className="button button--primary"
           type="button"
           aria-label={`Add to cart: ${product.name}`}
           onClick={() => onAddToCart(product)}

@@ -25,7 +25,10 @@ function App() {
     <main className="storefront">
       <header className="page-header">
         <h1>{showCart ? 'Cart' : 'Storefront'}</h1>
-        <a className="page-link" href={showCart ? '#/' : '#/cart'}>
+        <a
+          className="page-link button button--secondary"
+          href={showCart ? '#/' : '#/cart'}
+        >
           {showCart ? 'Back to storefront' : 'Cart'}
         </a>
       </header>
