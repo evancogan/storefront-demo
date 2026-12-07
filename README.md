@@ -13,22 +13,6 @@ An online storefront demo built with React and TypeScript. It was created from `
 - CI runs lint, tests and a build on every pull request. Nothing merges unless it passes.
 - I read every diff before merging, whether I wrote it or an AI agent did.
 
-## Button styles
-
-Buttons and styled links use `button` plus one of five variants (`button--primary`, `--secondary`, `--outline`, `--ghost`, `--destructive`). Add `button--glossy` for the opt-in glossy finish, and pass `trackPointer` from `src/buttonEffects.ts` to `onPointerMove` to enable the pointer-following glimmer:
-
-```tsx
-<button
-  className="button button--destructive button--glossy"
-  type="button"
-  onPointerMove={trackPointer}
->
-  Remove
-</button>
-```
-
-See [Button styles](docs/button-styles.md) for the full guide.
-
 ## What I've learned
 
 _Do the tests in a pull request have to pass in CI, and is writing them enforced?_
