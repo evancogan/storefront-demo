@@ -66,7 +66,7 @@ blank line. Use the tool's own GitHub-linked identity, for example:
 
 ```
 Co-authored-by: Claude <noreply@anthropic.com>
-Co-authored-by: Codex <267193182+codex@users.noreply.github.com>
+Co-authored-by: Codex <noreply@openai.com>
 ```
 
 - Credit only tools that contributed. Don't copy a trailer from another commit.
