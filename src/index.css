@@ -8,8 +8,20 @@
   --accent-bg: rgba(170, 59, 255, 0.1);
   --accent-border: rgba(170, 59, 255, 0.5);
   --social-bg: rgba(244, 243, 236, 0.5);
-  --button-bg: #1e3a8a;
-  --button-text: #fff;
+  --color-blue: #1e3a8a;
+  --color-red: #b91c1c;
+  --color-white: #fff;
+  --color-transparent: transparent;
+  --button-focus: var(--accent);
+  --button-gloss-top: rgba(255, 255, 255, 0.4);
+  --button-gloss-upper: rgba(255, 255, 255, 0.1);
+  --button-gloss-lower: rgba(0, 0, 0, 0.12);
+  --button-gloss-bottom: rgba(0, 0, 0, 0.3);
+  --button-edge-light: rgba(255, 255, 255, 0.7);
+  --button-edge-dark: rgba(0, 0, 0, 0.35);
+  --button-shadow: rgba(0, 0, 0, 0.25);
+  --button-glimmer-center: rgba(255, 255, 255, 0.55);
+  --button-glimmer-edge: rgba(255, 255, 255, 0.18);
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
 
@@ -43,7 +55,7 @@
     --accent-bg: rgba(192, 132, 252, 0.15);
     --accent-border: rgba(192, 132, 252, 0.5);
     --social-bg: rgba(47, 48, 58, 0.5);
-    --button-bg: #1d4ed8;
+    --color-blue: #1d4ed8;
     --shadow:
       rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
   }
@@ -130,16 +142,48 @@ code {
 
 .page-link {
   justify-self: end;
+}
+
+.button {
   box-sizing: border-box;
-  display: grid;
+  display: inline-grid;
   place-items: center;
   min-width: 44px;
   min-height: 44px;
   padding: 8px 12px;
+  font: inherit;
   color: var(--button-text);
-  background: var(--button-bg);
+  background-color: var(--button-bg);
+  border: 1px solid var(--button-border, var(--button-bg));
   border-radius: 8px;
   text-decoration: none;
+  cursor: pointer;
+}
+
+.button--primary {
+  --button-bg: var(--color-blue);
+  --button-text: var(--color-white);
+}
+
+.button--secondary {
+  --button-bg: var(--code-bg);
+  --button-text: var(--text-h);
+  --button-border: var(--border);
+}
+
+.button--outline,
+.button--ghost {
+  --button-bg: var(--color-transparent);
+  --button-text: var(--text-h);
+}
+
+.button--outline {
+  --button-border: var(--text);
+}
+
+.button--destructive {
+  --button-bg: var(--color-red);
+  --button-text: var(--color-white);
 }
 
 .product-list,
@@ -176,42 +220,31 @@ code {
   font-weight: 500;
 }
 
-.product-card button {
+/* Preserve the product button's glossy finish and pointer glimmer. */
+.product-card .button--primary {
   margin-top: auto;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 8px 20px;
-  font: inherit;
+  padding-inline: 20px;
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  color: var(--button-text);
-  background: var(--button-bg);
-  border: 1px solid var(--button-bg);
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-/* Glossy cover: a glass-like highlight over the deep blue. */
-.product-card button {
   background:
     linear-gradient(
       to bottom,
-      rgba(255, 255, 255, 0.4) 0%,
-      rgba(255, 255, 255, 0.1) 49%,
-      rgba(0, 0, 0, 0.12) 50%,
-      rgba(0, 0, 0, 0.3) 100%
+      var(--button-gloss-top) 0%,
+      var(--button-gloss-upper) 49%,
+      var(--button-gloss-lower) 50%,
+      var(--button-gloss-bottom) 100%
     ),
     var(--button-bg);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.7),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
-    0 2px 6px rgba(0, 0, 0, 0.25);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+    inset 0 1px 0 var(--button-edge-light),
+    inset 0 -1px 0 var(--button-edge-dark),
+    0 2px 6px var(--button-shadow);
+  text-shadow: 0 1px 1px var(--button-edge-dark);
 }
 
 /* The glimmer: light reflecting on the glass. */
-.product-card button::after {
+.product-card .button--primary::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -219,36 +252,30 @@ code {
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(
-    circle 60px at 50% 50%,
-    rgba(255, 255, 255, 0.55),
-    rgba(255, 255, 255, 0.18) 40%,
-    transparent 70%
+    circle 60px at var(--glimmer-position, 50% 50%),
+    var(--button-glimmer-center),
+    var(--button-glimmer-edge) 40%,
+    var(--color-transparent) 70%
   );
 }
 
-.product-card button:focus-visible::after,
-.product-card button:hover::after {
+.product-card .button--primary:focus-visible::after,
+.product-card .button--primary:hover::after {
   opacity: 1;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .product-card button::after {
+  .product-card .button--primary::after {
     transition: opacity 0.25s ease;
   }
 
-  .product-card button:hover::after {
-    background: radial-gradient(
-      circle 60px at var(--x, 50%) var(--y, 50%),
-      rgba(255, 255, 255, 0.55),
-      rgba(255, 255, 255, 0.18) 40%,
-      transparent 70%
-    );
+  .product-card .button--primary:hover::after {
+    --glimmer-position: var(--x, 50%) var(--y, 50%);
   }
 }
 
-button:focus-visible,
-.page-link:focus-visible {
-  outline: 3px solid var(--accent);
+.button:focus-visible {
+  outline: 3px solid var(--button-focus);
   outline-offset: 2px;
 }
 
