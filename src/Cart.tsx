@@ -6,8 +6,7 @@ type CartProps = {
 
 function Cart({products}: CartProps) {
   return (
-    <section className="cart" aria-labelledby="cart-heading">
-      <h2 id="cart-heading">Cart</h2>
+    <section aria-label="Cart items">
       {products.length === 0 ? (
         <p>Your cart is empty.</p>
       ) : (
