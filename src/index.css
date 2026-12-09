@@ -220,10 +220,14 @@ code {
   font-weight: 500;
 }
 
-/* Preserve the product button's glossy finish and pointer glimmer. */
+/* Add to cart keeps its spacing; its finish comes from .button--glossy. */
 .product-card .button--primary {
   margin-top: auto;
   padding-inline: 20px;
+}
+
+/* Opt-in glossy finish with pointer glimmer; combine with any variant. */
+.button--glossy {
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -244,7 +248,7 @@ code {
 }
 
 /* The glimmer: light reflecting on the glass. */
-.product-card .button--primary::after {
+.button--glossy::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -259,17 +263,17 @@ code {
   );
 }
 
-.product-card .button--primary:focus-visible::after,
-.product-card .button--primary:hover::after {
+.button--glossy:focus-visible::after,
+.button--glossy:hover::after {
   opacity: 1;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .product-card .button--primary::after {
+  .button--glossy::after {
     transition: opacity 0.25s ease;
   }
 
-  .product-card .button--primary:hover::after {
+  .button--glossy:hover::after {
     --glimmer-position: var(--x, 50%) var(--y, 50%);
   }
 }
