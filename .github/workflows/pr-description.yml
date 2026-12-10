@@ -68,7 +68,16 @@ jobs:
           missing=0
           while IFS= read -r item; do
             [ -n "$item" ] || continue
-            if ! printf '%s\n' "$checklist" | awk -v item="$item" 'index($0, item) == 1 { found = 1 } END { exit !found }'; then
+            if ! printf '%s\n' "$checklist" | awk -v item="$item" '
+                # The exact item text, optionally followed by one reason in parentheses.
+                index($0, item) == 1 {
+                  rest = substr($0, length(item) + 1)
+                  if (rest ~ /^[[:space:]]*$/ || rest ~ /^[[:space:]]+\([^()]+\)[[:space:]]*$/) {
+                    found = 1
+                  }
+                }
+                END { exit !found }
+            '; then
               missing=$((missing + 1))
             fi
           done <<< "$items"
