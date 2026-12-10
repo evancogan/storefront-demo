@@ -66,7 +66,7 @@ items=$(tr -d '\r' < "$template_file" | grep -E '^- \[ \] ' | sed -E 's/^- \[ \]
 if [[ -z $items ]]; then
   fail "$template has no checklist items."
 fi
-checklist=$(printf '%s\n' "$body" | grep -E '^- \[[ xX]\] ' | sed -E 's/^- \[[ xX]\] //')
+checklist=$(printf '%s\n' "$body" | grep -E '^- \[[ xX]\] ' | sed -E 's/^- \[[ xX]\] //' || true)
 missing=0
 while IFS= read -r item; do
   [[ -n $item ]] || continue
@@ -78,7 +78,23 @@ if [[ $missing -gt 0 ]]; then
   fail "$missing of the template's checklist items are missing or reworded. Copy them from $template."
 fi
 
-unreasoned=$(printf '%s\n' "$body" | grep -E '^- \[ \] ' | grep -Evc '\([^()]+\)[[:space:]]*$' || true)
+unreasoned=$(printf '%s\n' "$body" | ITEMS="$items" awk '
+  BEGIN { n = split(ENVIRON["ITEMS"], item, "\n") }
+  /^- \[ \] / {
+    text = substr($0, 7)
+    # Only text after the wording of a template item counts as its reason.
+    best = 0
+    for (i = 1; i <= n; i++) {
+      if (item[i] != "" && index(text, item[i]) == 1 && length(item[i]) > best) {
+        best = length(item[i])
+      }
+    }
+    if (substr(text, best + 1) !~ /\([^()]+\)[[:space:]]*$/) {
+      count++
+    }
+  }
+  END { print count + 0 }
+')
 if [[ $unreasoned -gt 0 ]]; then
   fail "$unreasoned unticked checklist item(s) have no reason in parentheses at the end of the line."
 fi
