@@ -15,6 +15,7 @@
     "test": "vitest run",
     "preview": "vite preview",
     "mutation": "stryker run",
+    "check:pr": "bash scripts/check-pr-description.sh",
     "check": "prettier --check . && npm run lint && npm run typecheck && npm test && npm run build && npm run mutation"
   },
   "dependencies": {
