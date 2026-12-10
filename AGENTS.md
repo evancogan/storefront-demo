@@ -34,6 +34,7 @@ with Vitest. It was created from `react-demo-template`.
   issue's "Where" lists them.
 - In the pull request's description, fill in every section and follow the
   checklist rule. Say plainly what you didn't finish or couldn't verify.
+- Before opening a pull request, save its description to a file and run `npm run check:pr -- <file>` on it.
 - When the change is done, commit it, push the branch and open a pull request.
 - If the diff changes more than 100 lines, not counting `package-lock.json` or
   Markdown files, run `/code-review` before opening the pull request. Fix what
