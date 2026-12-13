@@ -25,6 +25,7 @@ with Vitest. It was created from `react-demo-template`.
   from an up-to-date `main` checkout. The script checks the issue before
   creating its branch. Never commit to `main`.
 - Only change the files listed in the issue's "Where" section.
+- Change a `ready` issue's "Where" or "Done when" only when @evancogan asks. Add a note to each changed item saying where he asked (a link or "in the agent session").
 - Only change a test if the issue's "Where" lists the test file and says which tests change and why. Never edit or delete a test just to make it pass. If a test looks wrong and the issue doesn't cover it, stop and say so.
 - Don't add, remove or upgrade packages unless the issue asks for it.
 - TypeScript stays on version 6 (ADR 0001).
