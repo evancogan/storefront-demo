@@ -1,0 +1,93 @@
+name: README scope
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+# Allowed level-two README headings, without the Markdown prefix.
+env:
+  ALLOWED_HEADINGS: |
+    How changes get in
+    What I've learned
+
+jobs:
+  readme-scope:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Check new and renamed README sections
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          from collections import Counter
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+
+          with open(os.environ["GITHUB_EVENT_PATH"]) as event:
+              pr = json.load(event)["pull_request"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          allowed = set(os.environ["ALLOWED_HEADINGS"].splitlines())
+
+          def api(path, *options):
+              return subprocess.check_output(
+                  ["gh", "api", f"repos/{repo}/{path}", *options], encoding="utf-8"
+              )
+
+          def readme_changed():
+              # Emit one boolean per file, including renames away from README.md.
+              changes = api(
+                  f"pulls/{pr['number']}/files?per_page=100", "--paginate",
+                  "--jq", '.[] | (.filename == "README.md" or .previous_filename == "README.md")',
+              ).splitlines()
+              if len(changes) != pr["changed_files"]:
+                  sys.exit("::error::Could not verify the complete list of changed files.")
+              return "true" in changes
+
+          def readme(side):
+              sha = pr[side]["sha"]
+              try:
+                  return api(f"contents/README.md?ref={sha}", "-H", "Accept: application/vnd.github.raw+json")
+              except (subprocess.CalledProcessError, UnicodeDecodeError):
+                  sys.exit(f"::error::Could not read README.md at the {side} commit {sha}.")
+
+          def headings(markdown):
+              closing = None
+              for line in markdown.split("\n"):
+                  if closing:
+                      if closing.fullmatch(line):
+                          closing = None
+                      continue
+
+                  opening = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)", line)
+                  if opening:
+                      fence, info = opening.groups()
+                      if fence[0] == "`" and "`" in info:
+                          continue
+                      # Closing fences use the same character and at least as many of them.
+                      closing = re.compile(r" {0,3}" + fence + fence[0] + r"*[ \t]*")
+                  elif line.startswith("## "):
+                      yield line[3:].strip()
+
+          if not readme_changed():
+              sys.exit(0)
+
+          # Preserve existing exceptions but detect additional copies of them.
+          base = Counter(headings(readme("base")))
+          head = Counter(headings(readme("head")))
+          failed = False
+          for title in (head - base).elements():
+              if title in allowed:
+                  continue
+              safe = title.replace("%", "%25").replace("\r", "%0D")
+              print(f"::error::Unexpected README.md heading '## {safe}'. "
+                    "Put this content under docs/ or deliberately update the allowed "
+                    "list in readme-scope.yml in a separate issue.")
+              failed = True
+          sys.exit(int(failed))
