@@ -37,10 +37,13 @@ with Vitest. It was created from `react-demo-template`.
   checklist rule. Say plainly what you didn't finish or couldn't verify.
 - Before opening a pull request, save its description to a file and run `npm run check:pr -- <file>` on it.
 - When the change is done, commit it, push the branch and open a pull request.
-- If the diff changes more than 100 lines, not counting `package-lock.json` or
-  Markdown files, run `/code-review` before opening the pull request. Fix what
-  it finds, or say in the description why you didn't, and list its findings
-  under "What changed".
+- Before opening a PR with over 100 additions plus deletions across the full diff
+  (excluding Markdown and `package-lock.json`), run your tool's dedicated review
+  command or mode on the full diff, e.g. `codex review --base origin/main` or
+  `/code-review`. Reading your own diff alone does not qualify. Fix findings or
+  explain why they remain open. Report the tool and results under "What changed"
+  using the template. For local checks, commit first and fetch the target branch
+  (default `origin/main`, override with `PR_BASE`).
 - End the message of every commit an AI tool contributed to with a
   `Co-authored-by` trailer (see "Commit attribution" below).
 - Never force-push. If a push is rejected, stop and say so.

@@ -108,6 +108,44 @@ if [[ $unreasoned -gt 0 ]]; then
   fail "$unreasoned unticked checklist item(s) have no reason in parentheses at the end of the line."
 fi
 
+# Count committed changes from the merge base. With -z, renames have an
+# empty path field followed by the old and new names. Use the new name like GitHub.
+base=${PR_BASE:-origin/main}
+if ! lines=$(git diff --numstat -z --find-renames "$base...HEAD" -- | node -e '
+  const fields = require("node:fs").readFileSync(0, "utf8").split("\0");
+  let total = 0;
+  for (let i = 0; i < fields.length - 1; i++) {
+    const [, added, deleted, path] = fields[i].match(/^(\d+|-)\t(\d+|-)\t([\s\S]*)$/);
+    const name = path || fields[i += 2];
+    if (/\.(md|markdown)$/i.test(name) || name === "package-lock.json" || added === "-") continue;
+    total += Number(added) + Number(deleted);
+  }
+  console.log(total);
+'); then
+  fail "Cannot count the diff against $base. Fetch the target branch or set PR_BASE."
+  exit 1
+fi
+if (( lines > 100 )); then
+  if ! awk '
+    /<!--/ { comment = 1 }
+    comment { if (/-->/) comment = 0; next }
+    /^## / { section = $0 }
+    section == "## Review checklist" && /^- \[ \] I ran a dedicated code review / { invalid++ }
+    section == "## Review checklist" && /^- \[[xX]\] I ran a dedicated code review on the full diff and reported the results above[[:space:]]*$/ { checked++ }
+    section == "## What changed" && /^Review tool: / {
+      if ($0 ~ /^Review tool: [^<>]*[[:alnum:]][^<>]*$/ && tolower($0) !~ /^review tool: +(none|n\/a|tbd|todo|skipped) *$/) tool++
+    }
+    section == "## What changed" && /^Review findings: / {
+      if (tolower($0) ~ /^review findings: none[[:space:]]*$/) none++
+      else if ($0 ~ /^Review findings: .*[^[:space:]<>] -> .*[^[:space:]<>][[:space:]]*$/) findings++
+      else invalid++
+    }
+    END { exit !(checked == 1 && tool == 1 && !invalid && ((none == 1 && !findings) || (!none && findings))) }
+  ' <<< "$body"; then
+    fail "$lines changed lines. Tick the dedicated review item and include Review tool: and Review findings: under What changed (none or finding -> fix/reason)."
+  fi
+fi
+
 if [[ $errors -eq 0 ]]; then
   printf 'The description passes the template check.\n'
 fi
