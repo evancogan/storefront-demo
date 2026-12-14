@@ -1,0 +1,105 @@
+name: README scope
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+# Allowed level-two README headings, without the Markdown prefix.
+env:
+  ALLOWED_HEADINGS: |
+    How changes get in
+    What I've learned
+
+jobs:
+  readme-scope:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Check new and renamed README sections
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          from collections import Counter
+          from html.parser import HTMLParser
+          import json
+          import os
+          import subprocess
+          import sys
+
+          with open(os.environ["GITHUB_EVENT_PATH"]) as event:
+              pr = json.load(event)["pull_request"]
+          repo = os.environ["GITHUB_REPOSITORY"]
+          allowed = set(os.environ["ALLOWED_HEADINGS"].splitlines())
+
+          def api(path, *options):
+              return subprocess.check_output(
+                  ["gh", "api", f"repos/{repo}/{path}", *options], encoding="utf-8"
+              )
+
+          def readme_changed():
+              # Emit one boolean per file, including renames away from README.md.
+              changes = api(
+                  f"pulls/{pr['number']}/files?per_page=100", "--paginate",
+                  "--jq", '.[] | (.filename == "README.md" or .previous_filename == "README.md")',
+              ).splitlines()
+              if len(changes) != pr["changed_files"]:
+                  sys.exit("::error::Could not verify the complete list of changed files.")
+              return "true" in changes
+
+          # Let GitHub render Markdown, including Setext headings and fenced code.
+          # Collect the visible text across inline formatting within each h2.
+          class Headings(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.titles = Counter()
+                  self.parts = None
+
+              def handle_starttag(self, tag, attrs):
+                  if tag == "h2":
+                      self.parts = []
+                  elif tag == "br":
+                      self.handle_data(" ")
+                  elif tag == "img":
+                      self.handle_data(dict(attrs).get("alt") or "")
+
+              def handle_data(self, data):
+                  if self.parts is not None:
+                      self.parts.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag == "h2" and self.parts is not None:
+                      title = " ".join("".join(self.parts).split())
+                      self.titles[title] += 1
+                      self.parts = None
+
+          def headings(side):
+              sha = pr[side]["sha"]
+              try:
+                  html = api(f"contents/README.md?ref={sha}", "-H", "Accept: application/vnd.github.html+json")
+              except (subprocess.CalledProcessError, UnicodeDecodeError):
+                  sys.exit(f"::error::Could not read README.md at the {side} commit {sha}.")
+              parser = Headings()
+              parser.feed(html)
+              parser.close()
+              return parser.titles
+
+          if not readme_changed():
+              sys.exit(0)
+
+          # Preserve existing exceptions but detect additional copies of them.
+          base = headings("base")
+          head = headings("head")
+          failed = False
+          for title in (head - base).elements():
+              if title in allowed:
+                  continue
+              safe = title.replace("%", "%25")
+              print(f"::error::Unexpected README.md heading '## {safe}'. "
+                    "Put this content under docs/ or deliberately update the allowed "
+                    "list in readme-scope.yml in a separate issue.")
+              failed = True
+          sys.exit(int(failed))
