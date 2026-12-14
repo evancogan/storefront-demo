@@ -2,7 +2,7 @@ name: PR description
 
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened]
+    types: [opened, edited, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -143,7 +143,7 @@ jobs:
               }
               END { exit !(checked == 1 && tool == 1 && !invalid && ((none == 1 && !findings) || (!none && findings))) }
             ' <<< "$body"; then
-              echo "::error::$lines changed lines. Tick the dedicated review item and include Review tool: and Review findings: under What changed (none or finding -> fix/reason)."
+              echo "::error::$lines changed lines. Review is required even on drafts. Wait for completion, link any hosted result for the current head, tick the review item and include Review tool: and Review findings: under What changed (none or finding -> fix/reason)."
               errors=1
             fi
           fi
