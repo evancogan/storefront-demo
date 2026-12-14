@@ -4,9 +4,12 @@ Closes #
 
 <!-- A short summary in plain words.
 If additions plus deletions exceed 100 after excluding Markdown and package-lock.json,
-run your tool's dedicated review command or mode before opening the PR.
-Reading the diff yourself is insufficient. Replace this comment with your summary
-and report. Start each report line at the left margin.
+run a dedicated full-diff review before opening the PR. If review needs a PR URL
+or the local command fails, open a draft with the review box unchecked and append
+(hosted review pending) to that item. Request hosted review and wait for completion.
+After any new commit, request a fresh review. Before marking ready, link the result
+for the current head here, complete the report, tick the box and remove the reason.
+Replace this comment with your summary and report. Start each report line at the left margin.
 Use "Review tool: <tool or command>" followed by "Review findings: none"
 or one "Review findings: <finding> -> <fix or reason left open>" per finding.
 -->

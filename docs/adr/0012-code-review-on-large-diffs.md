@@ -1,7 +1,7 @@
 # 12. Run automated code review on large diffs
 
 Date: 2026-11-18
-Status: Accepted
+Status: Superseded by 0016
 
 ## Context
 

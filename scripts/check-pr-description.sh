@@ -6,9 +6,15 @@
 set -uo pipefail
 
 usage() {
-  printf 'Usage: bash scripts/check-pr-description.sh <description-file>\n' >&2
+  printf 'Usage: bash scripts/check-pr-description.sh [--draft] <description-file>\n' >&2
   exit 2
 }
+
+draft=false
+if [[ ${1:-} == --draft ]]; then
+  draft=true
+  shift
+fi
 
 if [[ $# -ne 1 || ! -f $1 || ! -r $1 ]]; then
   usage
@@ -125,7 +131,21 @@ if ! lines=$(git diff --numstat -z --find-renames "$base...HEAD" -- | node -e '
   fail "Cannot count the diff against $base. Fetch the target branch or set PR_BASE."
   exit 1
 fi
-if (( lines > 100 )); then
+# Only the explicit local draft path can defer a required review.
+if (( lines > 100 )) && [[ $draft == true ]]; then
+  if ! awk '
+    /<!--/ { comment = 1 }
+    comment { if (/-->/) comment = 0; next }
+    /^## / { section = $0 }
+    /^- \[[ xX]\] I ran a dedicated code review / {
+      items++
+      if (section == "## Review checklist" && $0 == "- [ ] I ran a dedicated code review on the full diff and reported the results above (hosted review pending)") pending++
+    }
+    END { exit !(items == 1 && pending == 1) }
+  ' <<< "$body"; then
+    fail "$lines changed lines. For --draft, leave the review item unchecked with (hosted review pending)."
+  fi
+elif (( lines > 100 )); then
   if ! awk '
     /<!--/ { comment = 1 }
     comment { if (/-->/) comment = 0; next }

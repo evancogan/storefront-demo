@@ -35,15 +35,25 @@ with Vitest. It was created from `react-demo-template`.
   issue's "Where" lists them.
 - In the pull request's description, fill in every section and follow the
   checklist rule. Say plainly what you didn't finish or couldn't verify.
-- Before opening a pull request, save its description to a file and run `npm run check:pr -- <file>` on it.
-- When the change is done, commit it, push the branch and open a pull request.
-- Before opening a PR with over 100 additions plus deletions across the full diff
-  (excluding Markdown and `package-lock.json`), run your tool's dedicated review
-  command or mode on the full diff, e.g. `codex review --base origin/main` or
-  `/code-review`. Reading your own diff alone does not qualify. Fix findings or
-  explain why they remain open. Report the tool and results under "What changed"
-  using the template. For local checks, commit first and fetch the target branch
-  (default `origin/main`, override with `PR_BASE`).
+- Commit the changes and fetch the target branch before checking the saved PR
+  description (default `origin/main`, override with `PR_BASE`). Run
+  `npm run check:pr -- <file>` before opening the PR unless using the draft
+  procedure below. Push the branch and open the PR.
+- Over 100 additions plus deletions across the PR, excluding Markdown and
+  `package-lock.json`, require a dedicated full-diff review. Normally run it
+  before opening the PR, e.g. `codex review --base origin/main` or `/code-review`.
+  A request, a failed run or reading your own diff alone does not qualify.
+  Fix findings or explain why they remain open. Report the tool and results
+  under "What changed" using the template and tick the review item.
+- If review needs a PR URL or the local command fails, leave the review item
+  unchecked with `(hosted review pending)`. Run `npm run check:pr -- --draft <file>`
+  and open a draft PR. Request a full-diff review through the integration
+  (e.g. comment `@codex review`) and wait for completion. CI stays red while
+  review is pending. Request a fresh review after any change to the head commit.
+- Before marking the draft ready, link the completed hosted result for the current
+  head under "What changed", finish the report and tick the review item. Rerun
+  `npm run check:pr -- <file>` without `--draft`, update the PR description, then
+  mark it ready. The human reviewer verifies the linked result and commit.
 - End the message of every commit an AI tool contributed to with a
   `Co-authored-by` trailer (see "Commit attribution" below).
 - Never force-push. If a push is rejected, stop and say so.
@@ -59,7 +69,7 @@ with Vitest. It was created from `react-demo-template`.
   lists ("Assigned to me", "Mentions me", "Review requests"):
   - Mention `@evancogan` in the body of every issue and pull request.
   - Assign every issue and pull request to `evancogan`.
-  - Request `evancogan` as a reviewer on every pull request. If GitHub refuses
+  - Request `evancogan` as a reviewer when the PR is ready. If GitHub refuses
     because the pull request author is the same account, say so in the
     description and rely on the mention and assignment.
 
