@@ -1,0 +1,73 @@
+name: PR scope
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  pr-scope:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Check changed paths against the linked issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+
+          with open(os.environ["GITHUB_EVENT_PATH"]) as event:
+              pr = json.load(event)["pull_request"]
+          link = re.search(r"^Closes #([1-9][0-9]*)[ \t]*\r?$", pr["body"] or "", re.M)
+          if not link:
+              sys.exit(0)  # The PR description check reports missing links.
+
+          def api(path, error):
+              endpoint = f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}"
+              try:
+                  return json.loads(subprocess.check_output(["gh", "api", endpoint]))
+              except (subprocess.CalledProcessError, json.JSONDecodeError):
+                  print(f"::error::{error}")
+                  sys.exit(1)
+
+          number = link.group(1)
+          issue = api(f"issues/{number}", f"Could not read issue #{number}.")
+          body = (issue["body"] or "").replace("\r", "")
+          where = re.search(r"^## Where[ \t]*$(.*?)(?=^## |\Z)", body, re.M | re.S)
+          if not where or "pull_request" in issue:
+              print(f"::error::Expected an issue with a Where section at #{number}.")
+              sys.exit(1)
+
+          allowed = set(re.findall(r"`([^`\n]+)`", where.group(1)))
+          if "package.json" in allowed:
+              allowed.add("package-lock.json")
+          folders = tuple(path.rstrip("/") + "/" for path in allowed)
+
+          outside = set()
+          count = 0
+          for page in range(1, 31):  # GitHub returns at most 3,000 files.
+              files = api(f"pulls/{pr['number']}/files?per_page=100&page={page}",
+                          "Could not read changed files.")
+              count += len(files)
+              for file in files:
+                  for path in (file["filename"], file.get("previous_filename")):
+                      if path and path not in allowed and not path.startswith(folders):
+                          outside.add(path)
+              if len(files) < 100:
+                  break
+
+          for path in sorted(outside):
+              safe = path.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+              print(f'::error::{safe} is outside issue #{number}. If a comment changed the scope, update the issue\'s "Where" first.')
+          if count != pr["changed_files"]:
+              print("::error::Could not verify the complete list of changed files.")
+              sys.exit(1)
+          sys.exit(1 if outside else 0)
