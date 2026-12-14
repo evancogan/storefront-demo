@@ -230,9 +230,9 @@ code {
 
 .product-actions input {
   box-sizing: border-box;
-  width: 4.25rem;
+  width: 3.75rem;
   min-height: 44px;
-  padding: 4px 6px;
+  padding: 4px;
   font: inherit;
   text-align: center;
   color: var(--text-h);
