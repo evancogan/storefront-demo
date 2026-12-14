@@ -66,9 +66,9 @@ test('accumulates quantities independently and keeps one row per product across 
   expect(cart.getAllByRole('listitem')).toHaveLength(2);
   const [firstRow, secondRow] = cart.getAllByRole('listitem');
   expect(within(firstRow).getByText(first.name)).toBeInTheDocument();
-  expect(within(firstRow).getByText('Quantity: 101')).toBeInTheDocument();
+  expect(within(firstRow).getByRole('spinbutton')).toHaveValue(101);
   expect(within(secondRow).getByText(second.name)).toBeInTheDocument();
-  expect(within(secondRow).getByText('Quantity: 1')).toBeInTheDocument();
+  expect(within(secondRow).getByRole('spinbutton')).toHaveValue(1);
   expect(cart.queryByText('Your cart is empty.')).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('link', {name: 'Back to storefront'}));
@@ -83,8 +83,8 @@ test('accumulates quantities independently and keeps one row per product across 
   const reopenedCart = await openCart();
   const rows = reopenedCart.getAllByRole('listitem');
   expect(rows).toHaveLength(2);
-  expect(within(rows[0]).getByText('Quantity: 101')).toBeInTheDocument();
-  expect(within(rows[1]).getByText('Quantity: 2')).toBeInTheDocument();
+  expect(within(rows[0]).getByRole('spinbutton')).toHaveValue(101);
+  expect(within(rows[1]).getByRole('spinbutton')).toHaveValue(2);
 });
 
 test('only shows products added to the cart', async () => {
@@ -97,7 +97,7 @@ test('only shows products added to the cart', async () => {
   expect(cart.getAllByRole('listitem')).toHaveLength(1);
   expect(cart.queryByText(first.name)).not.toBeInTheDocument();
   expect(cart.getByText(second.name)).toBeInTheDocument();
-  expect(cart.getByText('Quantity: 1')).toBeInTheDocument();
+  expect(cart.getByRole('spinbutton')).toHaveValue(1);
 });
 
 test('hides the total for an empty cart', async () => {
@@ -126,4 +126,40 @@ test('totals mixed products and updates the total after another addition', async
   addMug();
   const reopenedCart = await openCart();
   expect(reopenedCart.getByText('Total: $62.97')).toBeInTheDocument();
+});
+
+test('edits quantities and removes whole stacks across cart visits', async () => {
+  render(<App />);
+  const mug = 'Ceramic Mug';
+  const tote = 'Canvas Tote Bag';
+  for (const name of [mug, tote]) {
+    fireEvent.click(screen.getByRole('button', {name: `Add to cart: ${name}`}));
+  }
+  const cart = await openCart();
+  const input = cart.getByRole('spinbutton', {name: `Quantity: ${mug}`});
+  fireEvent.change(input, {target: {value: '3'}});
+  expect(cart.getByText('Total: $62.97')).toBeInTheDocument();
+  for (const value of ['', '0', '-1', '1.5']) {
+    fireEvent.change(input, {target: {value}});
+    expect(cart.getByText('Total: $62.97')).toBeInTheDocument();
+    fireEvent.blur(input);
+    expect(input).toHaveValue(3);
+  }
+
+  function remove(name: string) {
+    fireEvent.click(
+      screen.getByRole('button', {name: `Remove ${name} from cart`})
+    );
+  }
+  remove(mug);
+  expect(cart.queryByText(mug)).not.toBeInTheDocument();
+  expect(cart.getByText('Total: $24.00')).toBeInTheDocument();
+  fireEvent.change(cart.getByRole('spinbutton'), {target: {value: '102'}});
+  fireEvent.click(screen.getByRole('link', {name: 'Back to storefront'}));
+  await screen.findByRole('heading', {name: 'Storefront'});
+  const reopened = await openCart();
+  expect(reopened.getByRole('spinbutton')).toHaveValue(102);
+  remove(tote);
+  expect(reopened.getByText('Your cart is empty.')).toBeInTheDocument();
+  expect(reopened.queryByText(/total/i)).not.toBeInTheDocument();
 });

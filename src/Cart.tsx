@@ -4,9 +4,10 @@ import type {Product} from './products';
 type CartProps = {
   products: Product[];
   quantities: ReadonlyMap<string, number>;
+  onUpdate: (id: string, quantity: number | null) => void;
 };
 
-function Cart({products, quantities}: CartProps) {
+function Cart({products, quantities, onUpdate}: CartProps) {
   const totalCents = products.reduce(
     (sum, product) =>
       sum + product.priceCents * (quantities.get(product.id) ?? 0),
@@ -25,7 +26,32 @@ function Cart({products, quantities}: CartProps) {
               return quantity ? (
                 <li key={product.id}>
                   <span>{product.name}</span>
-                  <span>Quantity: {quantity}</span>
+                  <div className="product-actions">
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      defaultValue={quantity}
+                      aria-label={`Quantity: ${product.name}`}
+                      onChange={({currentTarget}) => {
+                        const value = currentTarget.valueAsNumber;
+                        if (Number.isSafeInteger(value) && value > 0) {
+                          onUpdate(product.id, value);
+                        }
+                      }}
+                      onBlur={({currentTarget}) => {
+                        currentTarget.value = String(quantity);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="button button--ghost"
+                      aria-label={`Remove ${product.name} from cart`}
+                      onClick={() => onUpdate(product.id, null)}
+                    >
+                      ×
+                    </button>
+                  </div>
                 </li>
               ) : null;
             })}

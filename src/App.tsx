@@ -25,6 +25,15 @@ function App() {
     });
   }
 
+  function updateItem(id: string, quantity: number | null) {
+    setQuantities(current => {
+      const next = new Map(current);
+      if (quantity === null) next.delete(id);
+      else next.set(id, quantity);
+      return next;
+    });
+  }
+
   return (
     <main className="storefront">
       <header className="page-header">
@@ -37,7 +46,11 @@ function App() {
         </a>
       </header>
       {showCart ? (
-        <Cart products={products} quantities={quantities} />
+        <Cart
+          products={products}
+          quantities={quantities}
+          onUpdate={updateItem}
+        />
       ) : (
         <ProductGrid products={products} onAddToCart={addToCart} />
       )}
