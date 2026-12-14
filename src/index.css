@@ -220,10 +220,37 @@ code {
   font-weight: 500;
 }
 
-/* Add to cart keeps its spacing; its finish comes from .button--glossy. */
-.product-card .button--primary {
+.product-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
   margin-top: auto;
-  padding-inline: 20px;
+}
+
+.product-actions input {
+  box-sizing: border-box;
+  width: 3.1875rem;
+  min-height: 44px;
+  padding: 4px 2px;
+  font: inherit;
+  text-align: center;
+  color: var(--text-h);
+  background: var(--bg);
+  border: 1px solid var(--text);
+  border-radius: 8px;
+}
+
+.product-actions input:focus-visible {
+  outline: 3px solid var(--button-focus);
+  outline-offset: 2px;
+}
+
+.cart-confirmation {
+  min-height: 2lh;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--text-h);
 }
 
 /* Opt-in glossy finish with pointer glimmer; combine with any variant. */
@@ -290,6 +317,10 @@ code {
 }
 
 .cart-list li {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;

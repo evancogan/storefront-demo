@@ -3,7 +3,7 @@ import type {Product} from './products';
 
 type ProductGridProps = {
   products: Product[];
-  onAddToCart?: (product: Product) => void;
+  onAddToCart?: (product: Product, quantity: number) => void;
 };
 
 function ProductGrid({products, onAddToCart}: ProductGridProps) {

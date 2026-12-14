@@ -45,13 +45,17 @@ test('opens a separate page for an empty cart', async () => {
   expect(cart.getByText('Your cart is empty.')).toBeInTheDocument();
 });
 
-test('adds different products and retains one of each when returning to the cart', async () => {
+test('accumulates quantities independently and keeps one row per product across visits', async () => {
   render(<App />);
   const [first, second] = products;
   const addFirst = screen.getByRole('button', {
     name: `Add to cart: ${first.name}`,
   });
   fireEvent.click(addFirst);
+  fireEvent.change(
+    screen.getByRole('spinbutton', {name: `Quantity: ${first.name}`}),
+    {target: {value: '100'}}
+  );
   fireEvent.click(addFirst);
   fireEvent.click(
     screen.getByRole('button', {name: `Add to cart: ${second.name}`})
@@ -60,8 +64,11 @@ test('adds different products and retains one of each when returning to the cart
   const cart = await openCart();
   expect(cart.getByRole('list')).toBeInTheDocument();
   expect(cart.getAllByRole('listitem')).toHaveLength(2);
-  expect(cart.getByText(first.name)).toBeInTheDocument();
-  expect(cart.getByText(second.name)).toBeInTheDocument();
+  const [firstRow, secondRow] = cart.getAllByRole('listitem');
+  expect(within(firstRow).getByText(first.name)).toBeInTheDocument();
+  expect(within(firstRow).getByText('Quantity: 101')).toBeInTheDocument();
+  expect(within(secondRow).getByText(second.name)).toBeInTheDocument();
+  expect(within(secondRow).getByText('Quantity: 1')).toBeInTheDocument();
   expect(cart.queryByText('Your cart is empty.')).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('link', {name: 'Back to storefront'}));
@@ -70,8 +77,25 @@ test('adds different products and retains one of each when returning to the cart
     screen.getByRole('button', {name: `Add to cart: ${first.name}`})
   ).toBeInTheDocument();
 
+  fireEvent.click(
+    screen.getByRole('button', {name: `Add to cart: ${second.name}`})
+  );
   const reopenedCart = await openCart();
-  expect(
-    reopenedCart.getAllByRole('listitem').map(item => item.textContent)
-  ).toEqual([first.name, second.name]);
+  const rows = reopenedCart.getAllByRole('listitem');
+  expect(rows).toHaveLength(2);
+  expect(within(rows[0]).getByText('Quantity: 101')).toBeInTheDocument();
+  expect(within(rows[1]).getByText('Quantity: 2')).toBeInTheDocument();
+});
+
+test('only shows products added to the cart', async () => {
+  render(<App />);
+  const [first, second] = products;
+  fireEvent.click(
+    screen.getByRole('button', {name: `Add to cart: ${second.name}`})
+  );
+  const cart = await openCart();
+  expect(cart.getAllByRole('listitem')).toHaveLength(1);
+  expect(cart.queryByText(first.name)).not.toBeInTheDocument();
+  expect(cart.getByText(second.name)).toBeInTheDocument();
+  expect(cart.getByText('Quantity: 1')).toBeInTheDocument();
 });

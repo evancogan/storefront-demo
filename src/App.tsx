@@ -14,11 +14,15 @@ function isCartPage() {
 
 function App() {
   const showCart = useSyncExternalStore(subscribeToHashChange, isCartPage);
-  const [cartIds, setCartIds] = useState<ReadonlySet<string>>(new Set());
-  const cartProducts = products.filter(product => cartIds.has(product.id));
+  const [quantities, setQuantities] = useState<ReadonlyMap<string, number>>(
+    new Map()
+  );
 
-  function addToCart(product: Product) {
-    setCartIds(current => new Set([...current, product.id]));
+  function addToCart(product: Product, quantity: number) {
+    setQuantities(current => {
+      const total = (current.get(product.id) ?? 0) + quantity;
+      return new Map(current).set(product.id, total);
+    });
   }
 
   return (
@@ -33,7 +37,7 @@ function App() {
         </a>
       </header>
       {showCart ? (
-        <Cart products={cartProducts} />
+        <Cart products={products} quantities={quantities} />
       ) : (
         <ProductGrid products={products} onAddToCart={addToCart} />
       )}
