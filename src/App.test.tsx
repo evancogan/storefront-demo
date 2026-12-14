@@ -99,3 +99,31 @@ test('only shows products added to the cart', async () => {
   expect(cart.getByText(second.name)).toBeInTheDocument();
   expect(cart.getByText('Quantity: 1')).toBeInTheDocument();
 });
+
+test('hides the total for an empty cart', async () => {
+  render(<App />);
+  const cart = await openCart();
+  expect(cart.queryByText(/total/i)).not.toBeInTheDocument();
+});
+
+test('totals mixed products and updates the total after another addition', async () => {
+  render(<App />);
+  const addMug = () =>
+    fireEvent.click(
+      screen.getByRole('button', {name: 'Add to cart: Ceramic Mug'})
+    );
+
+  addMug();
+  addMug();
+  fireEvent.click(
+    screen.getByRole('button', {name: 'Add to cart: Canvas Tote Bag'})
+  );
+  const cart = await openCart();
+  expect(cart.getByText('Total: $49.98')).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('link', {name: 'Back to storefront'}));
+  await screen.findByRole('heading', {level: 1, name: 'Storefront'});
+  addMug();
+  const reopenedCart = await openCart();
+  expect(reopenedCart.getByText('Total: $62.97')).toBeInTheDocument();
+});
