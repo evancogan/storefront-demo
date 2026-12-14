@@ -23,6 +23,9 @@ jobs:
       - name: Check the description follows the template
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXPECTED_FILES: ${{ github.event.pull_request.changed_files }}
           SUBMISSION_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
           errors=0
@@ -60,6 +63,8 @@ jobs:
           # Every checklist item in the template must appear, ticked or not,
           # with its wording unchanged. A reason in parentheses may follow it.
           items=$(tr -d '\r' < "$template" | grep -E '^- \[ \] ' | sed -E 's/^- \[ \] //')
+          # During the template migration the base still has the old review item.
+          items=$(sed 's|^`/code-review` ran and its findings are listed above .*|I ran a dedicated code review on the full diff and reported the results above|' <<< "$items")
           if [ -z "$items" ]; then
             echo "::error::$template on the base branch has no checklist items."
             errors=1
@@ -106,6 +111,41 @@ jobs:
           if [ "$unreasoned" -gt 0 ]; then
             echo "::error::$unreasoned unticked checklist item(s) have no reason in parentheses at the end of the line."
             errors=1
+          fi
+
+          # Keep the report checks in sync with scripts/check-pr-description.sh.
+          set -o pipefail
+          if ! lines=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" --paginate \
+              --jq '.[] | if (.filename == "package-lock.json" or (.filename | test("\\.(md|markdown)$"; "i")))
+                      then 0
+                      elif .additions != null and .deletions != null then (.additions + .deletions)
+                      else error("Missing counts") end' |
+              jq -se --argjson expected "$EXPECTED_FILES" '
+                if length == $expected and all(.[]; type == "number") then add // 0
+                else error("Incomplete changed-file list") end'); then
+            echo "::error::Cannot count the complete PR diff. Check GitHub file access and retry."
+            exit 1
+          fi
+          if (( lines > 100 )); then
+            if ! awk '
+              /<!--/ { comment = 1 }
+              comment { if (/-->/) comment = 0; next }
+              /^## / { section = $0 }
+              section == "## Review checklist" && /^- \[ \] I ran a dedicated code review / { invalid++ }
+              section == "## Review checklist" && /^- \[[xX]\] I ran a dedicated code review on the full diff and reported the results above[[:space:]]*$/ { checked++ }
+              section == "## What changed" && /^Review tool: / {
+                if ($0 ~ /^Review tool: [^<>]*[[:alnum:]][^<>]*$/ && tolower($0) !~ /^review tool: +(none|n\/a|tbd|todo|skipped) *$/) tool++
+              }
+              section == "## What changed" && /^Review findings: / {
+                if (tolower($0) ~ /^review findings: none[[:space:]]*$/) none++
+                else if ($0 ~ /^Review findings: .*[^[:space:]<>] -> .*[^[:space:]<>][[:space:]]*$/) findings++
+                else invalid++
+              }
+              END { exit !(checked == 1 && tool == 1 && !invalid && ((none == 1 && !findings) || (!none && findings))) }
+            ' <<< "$body"; then
+              echo "::error::$lines changed lines. Tick the dedicated review item and include Review tool: and Review findings: under What changed (none or finding -> fix/reason)."
+              errors=1
+            fi
           fi
 
           exit "$errors"
