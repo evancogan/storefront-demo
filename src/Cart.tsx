@@ -1,4 +1,4 @@
-import {useId, useState} from 'react';
+import {useId, useLayoutEffect, useRef, useState} from 'react';
 import {formatPrice} from './formatPrice';
 import type {Product} from './products';
 
@@ -15,6 +15,28 @@ function isValidQuantity(value: number) {
 function Cart({products, quantities, onUpdate}: CartProps) {
   const feedbackPrefix = useId();
   const [rejected, setRejected] = useState<ReadonlySet<string>>(new Set());
+
+  const cartList = useRef<HTMLUListElement>(null);
+  const emptyMessage = useRef<HTMLParagraphElement>(null);
+  const removedButtonIndex = useRef<number | null>(null);
+
+  function removeButtons() {
+    return Array.from(
+      cartList.current?.querySelectorAll<HTMLButtonElement>(
+        '[data-cart-remove]'
+      ) ?? []
+    );
+  }
+
+  useLayoutEffect(() => {
+    const index = removedButtonIndex.current;
+    if (index === null) return;
+    removedButtonIndex.current = null;
+
+    // After the row is removed, its index belongs to the next row, if any.
+    const buttons = removeButtons();
+    (buttons[index] ?? buttons.at(-1) ?? emptyMessage.current)?.focus();
+  }, [quantities]);
 
   function setQuantityFeedback(id: string, show: boolean) {
     setRejected(current => {
@@ -34,10 +56,12 @@ function Cart({products, quantities, onUpdate}: CartProps) {
   return (
     <section aria-label="Cart items">
       {quantities.size === 0 ? (
-        <p>Your cart is empty.</p>
+        <p ref={emptyMessage} tabIndex={-1}>
+          Your cart is empty.
+        </p>
       ) : (
         <>
-          <ul className="cart-list" role="list">
+          <ul ref={cartList} className="cart-list" role="list">
             {products.map(product => {
               const quantity = quantities.get(product.id);
               const feedbackId = `${feedbackPrefix}-${product.id}`;
@@ -71,7 +95,15 @@ function Cart({products, quantities, onUpdate}: CartProps) {
                       type="button"
                       className="button button--ghost"
                       aria-label={`Remove ${product.name} from cart`}
-                      onClick={() => {
+                      data-cart-remove
+                      onClick={({currentTarget}) => {
+                        if (
+                          currentTarget ===
+                          currentTarget.ownerDocument.activeElement
+                        ) {
+                          removedButtonIndex.current =
+                            removeButtons().indexOf(currentTarget);
+                        }
                         setQuantityFeedback(product.id, false);
                         onUpdate(product.id, null);
                       }}

@@ -102,6 +102,48 @@ test('only shows products added to the cart', async () => {
   expect(cart.getByRole('spinbutton')).toHaveValue(1);
 });
 
+test.each([0, 1])(
+  'moves cart focus after removing focused row %i, including the last item',
+  async removed => {
+    render(<App />);
+    const pair = products.slice(0, 2);
+    for (const {name} of pair) {
+      fireEvent.click(
+        screen.getByRole('button', {name: `Add to cart: ${name}`})
+      );
+    }
+    const cart = await openCart();
+    const buttons = cart.getAllByRole('button');
+    const remaining = buttons[1 - removed];
+
+    buttons[removed].focus();
+    fireEvent.click(buttons[removed]);
+    expect(remaining).toHaveFocus();
+
+    fireEvent.click(remaining);
+    const empty = cart.getByText('Your cart is empty.');
+    expect(empty).toHaveAttribute('tabindex', '-1');
+    expect(empty).toHaveFocus();
+  }
+);
+
+test('does not move focus for quantity edits or an unfocused removal', async () => {
+  render(<App />);
+  const {name} = products[0];
+  fireEvent.click(screen.getByRole('button', {name: `Add to cart: ${name}`}));
+  const cart = await openCart();
+  const quantity = cart.getByRole('spinbutton');
+  quantity.focus();
+  fireEvent.change(quantity, {target: {value: '2'}});
+  expect(quantity).toHaveFocus();
+
+  const back = screen.getByRole('link', {name: 'Back to storefront'});
+  back.focus();
+  fireEvent.click(cart.getByRole('button'));
+  expect(cart.getByText('Your cart is empty.')).toBeInTheDocument();
+  expect(back).toHaveFocus();
+});
+
 test('keeps the cart total in a polite status until the last item is removed', async () => {
   render(<App />);
   const mug = 'Ceramic Mug';
