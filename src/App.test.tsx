@@ -139,6 +139,30 @@ test('hides the total for an empty cart', async () => {
   expect(cart.queryByText(/total/i)).not.toBeInTheDocument();
 });
 
+test('keeps exact cents for a large accepted quantity and mixed cart lines', async () => {
+  render(<App />);
+  for (const name of ['Ceramic Mug', 'Canvas Tote Bag']) {
+    fireEvent.click(screen.getByRole('button', {name: `Add to cart: ${name}`}));
+  }
+  const cart = await openCart();
+  const quantity = cart.getByRole('spinbutton', {
+    name: 'Quantity: Ceramic Mug',
+  });
+  fireEvent.change(quantity, {target: {value: '9007199254740991'}});
+  fireEvent.blur(quantity);
+  expect(quantity).toHaveValue(Number.MAX_SAFE_INTEGER);
+  expect(
+    cart.getByText('Total: $117,003,518,319,085,497.09')
+  ).toBeInTheDocument();
+
+  fireEvent.click(
+    cart.getByRole('button', {name: 'Remove Canvas Tote Bag from cart'})
+  );
+  expect(
+    cart.getByText('Total: $117,003,518,319,085,473.09')
+  ).toBeInTheDocument();
+});
+
 test('totals mixed products and updates the total after another addition', async () => {
   render(<App />);
   const addMug = () =>

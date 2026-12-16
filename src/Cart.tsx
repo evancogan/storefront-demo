@@ -27,8 +27,9 @@ function Cart({products, quantities, onUpdate}: CartProps) {
 
   const totalCents = products.reduce(
     (sum, product) =>
-      sum + product.priceCents * (quantities.get(product.id) ?? 0),
-    0
+      sum +
+      BigInt(product.priceCents) * BigInt(quantities.get(product.id) ?? 0),
+    0n
   );
 
   return (
