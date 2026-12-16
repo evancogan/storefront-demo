@@ -161,6 +161,33 @@ test('totals mixed products and updates the total after another addition', async
   expect(reopenedCart.getByText('Total: $62.97')).toBeInTheDocument();
 });
 
+test('explains rejected cart edits on blur and clears the feedback after a valid edit', async () => {
+  const mug = 'Ceramic Mug';
+  const tote = 'Canvas Tote Bag';
+  render(<App />);
+  for (const name of [mug, tote]) {
+    fireEvent.click(screen.getByRole('button', {name: `Add to cart: ${name}`}));
+  }
+  const cart = await openCart();
+  const input = cart.getByRole('spinbutton', {name: `Quantity: ${mug}`});
+  const other = cart.getByRole('spinbutton', {name: `Quantity: ${tote}`});
+  const message =
+    'Quantity must be a positive whole number. It was not changed.';
+  for (const value of ['', '0', '-1', '1.5']) {
+    fireEvent.change(input, {target: {value}});
+    fireEvent.blur(input);
+    expect(input).toHaveValue(1);
+    expect(input).toHaveAccessibleDescription(message);
+    expect(other).not.toHaveAccessibleDescription();
+    expect(cart.getByText(message)).toHaveAttribute('role', 'status');
+    expect(cart.getByText('Total: $36.99')).toBeInTheDocument();
+  }
+  fireEvent.change(input, {target: {value: '2'}});
+  expect(input).not.toHaveAccessibleDescription();
+  expect(cart.queryByText(message)).not.toBeInTheDocument();
+  expect(cart.getByText('Total: $49.98')).toBeInTheDocument();
+});
+
 test('edits quantities and removes whole stacks across cart visits', async () => {
   render(<App />);
   const mug = 'Ceramic Mug';
