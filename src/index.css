@@ -326,3 +326,14 @@ code {
   border: 1px solid var(--border);
   border-radius: 8px;
 }
+
+.cart-quantity-feedback {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-h);
+}
+
+.cart-quantity-feedback:empty {
+  position: absolute;
+}
