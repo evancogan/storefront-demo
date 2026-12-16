@@ -76,6 +76,12 @@ function App() {
     });
   }
 
+  let totalUnits = 0n;
+  for (const quantity of quantities.values()) {
+    totalUnits += BigInt(quantity);
+  }
+  const cartLinkText = totalUnits === 0n ? 'Cart' : `Cart (${totalUnits})`;
+
   return (
     <main className="storefront">
       <header className="page-header">
@@ -86,7 +92,7 @@ function App() {
           className="page-link button button--secondary"
           href={showCart ? '#/' : '#/cart'}
         >
-          {showCart ? 'Back to storefront' : 'Cart'}
+          {showCart ? 'Back to storefront' : cartLinkText}
         </a>
       </header>
       {showCart ? (
