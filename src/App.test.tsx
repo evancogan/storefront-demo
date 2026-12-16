@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 async function openCart() {
-  fireEvent.click(screen.getByRole('link', {name: 'Cart'}));
+  fireEvent.click(screen.getByRole('link', {name: /^Cart(?: \(\d+\))?$/}));
   await screen.findByRole('heading', {level: 1, name: 'Cart'});
   return within(screen.getByRole('region', {name: 'Cart items'}));
 }
@@ -45,6 +45,59 @@ test('opens a separate page for an empty cart', async () => {
   expect(window.location.hash).toBe('#/cart');
   expect(screen.queryByText(products[0].name)).not.toBeInTheDocument();
   expect(cart.getByText('Your cart is empty.')).toBeInTheDocument();
+});
+
+test('shows the total cart units on the storefront and restores the count', async () => {
+  const firstVisit = render(<App />);
+  expect(screen.getByRole('link', {name: 'Cart'})).toHaveAttribute(
+    'href',
+    '#/cart'
+  );
+  fireEvent.change(
+    screen.getByRole('spinbutton', {name: 'Quantity: Ceramic Mug'}),
+    {
+      target: {value: '2'},
+    }
+  );
+  for (const name of ['Ceramic Mug', 'Canvas Tote Bag']) {
+    fireEvent.click(screen.getByRole('button', {name: `Add to cart: ${name}`}));
+  }
+  expect(screen.getByRole('link', {name: 'Cart (3)'})).toHaveTextContent(
+    'Cart (3)'
+  );
+
+  async function returnToStore() {
+    fireEvent.click(screen.getByRole('link', {name: 'Back to storefront'}));
+    await screen.findByRole('heading', {name: 'Storefront'});
+  }
+
+  const cart = await openCart();
+  fireEvent.change(
+    cart.getByRole('spinbutton', {name: 'Quantity: Ceramic Mug'}),
+    {
+      target: {value: '4'},
+    }
+  );
+  await returnToStore();
+  expect(screen.getByRole('link', {name: 'Cart (5)'})).toBeInTheDocument();
+
+  await openCart();
+  fireEvent.click(
+    screen.getByRole('button', {name: 'Remove Ceramic Mug from cart'})
+  );
+  await returnToStore();
+  expect(screen.getByRole('link', {name: 'Cart (1)'})).toBeInTheDocument();
+
+  firstVisit.unmount();
+  render(<App />);
+  expect(screen.getByRole('link', {name: 'Cart (1)'})).toBeInTheDocument();
+
+  await openCart();
+  fireEvent.click(
+    screen.getByRole('button', {name: 'Remove Canvas Tote Bag from cart'})
+  );
+  await returnToStore();
+  expect(screen.getByRole('link', {name: 'Cart'})).toBeInTheDocument();
 });
 
 test('accumulates quantities independently and keeps one row per product across visits', async () => {
@@ -290,7 +343,7 @@ test('focuses the destination heading when navigating between cart and storefron
   fireEvent.click(
     screen.getByRole('button', {name: 'Add to cart: Ceramic Mug'})
   );
-  const cartLink = screen.getByRole('link', {name: 'Cart'});
+  const cartLink = screen.getByRole('link', {name: 'Cart (1)'});
   cartLink.focus();
   const cart = await openCart();
   const cartHeading = screen.getByRole('heading', {level: 1, name: 'Cart'});
