@@ -56,7 +56,7 @@ function Cart({products, quantities, onUpdate}: CartProps) {
               ) : null;
             })}
           </ul>
-          <p>
+          <p role="status" aria-atomic="true">
             <strong>Total: {formatPrice(totalCents)}</strong>
           </p>
         </>
