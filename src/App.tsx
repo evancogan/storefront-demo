@@ -1,4 +1,4 @@
-import {useEffect, useState, useSyncExternalStore} from 'react';
+import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import Cart from './Cart';
 import ProductGrid from './ProductGrid';
 import {products, type Product} from './products';
@@ -39,6 +39,15 @@ function readCart(): ReadonlyMap<string, number> {
 function App() {
   const showCart = useSyncExternalStore(subscribeToHashChange, isCartPage);
   const [quantities, setQuantities] = useState(readCart);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const previousView = useRef(showCart);
+
+  useEffect(() => {
+    if (previousView.current !== showCart) {
+      previousView.current = showCart;
+      heading.current?.focus();
+    }
+  }, [showCart]);
 
   useEffect(() => {
     try {
@@ -70,7 +79,9 @@ function App() {
   return (
     <main className="storefront">
       <header className="page-header">
-        <h1>{showCart ? 'Cart' : 'Storefront'}</h1>
+        <h1 ref={heading} tabIndex={-1}>
+          {showCart ? 'Cart' : 'Storefront'}
+        </h1>
         <a
           className="page-link button button--secondary"
           href={showCart ? '#/' : '#/cart'}

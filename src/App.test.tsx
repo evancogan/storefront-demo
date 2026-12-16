@@ -277,3 +277,44 @@ test.each([
   );
   expect((await openCart()).getByText('Total: $12.99')).toBeInTheDocument();
 });
+
+test('focuses the destination heading when navigating between cart and storefront', async () => {
+  render(<App />);
+  const storefrontHeading = screen.getByRole('heading', {
+    level: 1,
+    name: 'Storefront',
+  });
+  expect(storefrontHeading).not.toHaveFocus();
+  expect(storefrontHeading).toHaveAttribute('tabindex', '-1');
+
+  fireEvent.click(
+    screen.getByRole('button', {name: 'Add to cart: Ceramic Mug'})
+  );
+  const cartLink = screen.getByRole('link', {name: 'Cart'});
+  cartLink.focus();
+  const cart = await openCart();
+  const cartHeading = screen.getByRole('heading', {level: 1, name: 'Cart'});
+  expect(cartHeading).toHaveFocus();
+
+  const quantity = cart.getByRole('spinbutton');
+  quantity.focus();
+  fireEvent.change(quantity, {target: {value: '2'}});
+  expect(quantity).toHaveFocus();
+
+  const backLink = screen.getByRole('link', {name: 'Back to storefront'});
+  backLink.focus();
+  fireEvent.click(backLink);
+  expect(
+    await screen.findByRole('heading', {level: 1, name: 'Storefront'})
+  ).toHaveFocus();
+
+  backLink.focus();
+  window.history.back();
+  expect(
+    await screen.findByRole('heading', {level: 1, name: 'Cart'})
+  ).toHaveFocus();
+  window.history.forward();
+  expect(
+    await screen.findByRole('heading', {level: 1, name: 'Storefront'})
+  ).toHaveFocus();
+});
