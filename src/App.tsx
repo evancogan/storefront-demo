@@ -1,4 +1,4 @@
-import {useState, useSyncExternalStore} from 'react';
+import {useEffect, useState, useSyncExternalStore} from 'react';
 import Cart from './Cart';
 import ProductGrid from './ProductGrid';
 import {products, type Product} from './products';
@@ -12,11 +12,44 @@ function isCartPage() {
   return window.location.hash === '#/cart';
 }
 
+const cartStorageKey = 'storefront-cart';
+
+function readCart(): ReadonlyMap<string, number> {
+  const quantities = new Map<string, number>();
+  try {
+    const saved = JSON.parse(
+      window.sessionStorage.getItem(cartStorageKey) ?? '{}'
+    ) as Record<string, unknown> | null;
+    for (const {id} of products) {
+      const quantity = saved?.[id];
+      if (
+        typeof quantity === 'number' &&
+        Number.isInteger(quantity) &&
+        quantity > 0
+      ) {
+        quantities.set(id, quantity);
+      }
+    }
+  } catch {
+    // Unavailable storage or malformed data leaves the in-memory cart usable.
+  }
+  return quantities;
+}
+
 function App() {
   const showCart = useSyncExternalStore(subscribeToHashChange, isCartPage);
-  const [quantities, setQuantities] = useState<ReadonlyMap<string, number>>(
-    new Map()
-  );
+  const [quantities, setQuantities] = useState(readCart);
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(
+        cartStorageKey,
+        JSON.stringify(Object.fromEntries(quantities))
+      );
+    } catch {
+      // Keep using the in-memory cart if writing fails.
+    }
+  }, [quantities]);
 
   function addToCart(product: Product, quantity: number) {
     setQuantities(current => {
