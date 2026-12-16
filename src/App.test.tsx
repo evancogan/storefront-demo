@@ -5,12 +5,14 @@ import {
   screen,
   within,
 } from '@testing-library/react';
-import {afterEach, expect, test} from 'vitest';
+import {afterEach, expect, test, vi} from 'vitest';
 import App from './App';
 import {products} from './products';
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
+  window.sessionStorage.clear();
   window.history.replaceState(null, '', window.location.pathname);
 });
 
@@ -162,4 +164,58 @@ test('edits quantities and removes whole stacks across cart visits', async () =>
   remove(tote);
   expect(reopened.getByText('Your cart is empty.')).toBeInTheDocument();
   expect(reopened.queryByText(/total/i)).not.toBeInTheDocument();
+});
+
+test('restores cart quantities, totals and removals after remounting', async () => {
+  const mug = 'Ceramic Mug';
+  const tote = 'Canvas Tote Bag';
+  const {unmount} = render(<App />);
+  for (const name of [mug, mug, tote]) {
+    fireEvent.click(screen.getByRole('button', {name: `Add to cart: ${name}`}));
+  }
+  await openCart();
+  unmount();
+
+  const cart = () => within(screen.getByRole('region', {name: 'Cart items'}));
+  const qty = (name: string) =>
+    cart().getByRole('spinbutton', {name: `Quantity: ${name}`});
+  const remove = (name: string) =>
+    fireEvent.click(
+      cart().getByRole('button', {name: `Remove ${name} from cart`})
+    );
+  const first = render(<App />);
+  expect(qty(mug)).toHaveValue(2);
+  expect(qty(tote)).toHaveValue(1);
+  expect(cart().getByText('Total: $49.98')).toBeInTheDocument();
+
+  fireEvent.change(qty(mug), {target: {value: '3'}});
+  remove(tote);
+  first.unmount();
+
+  const second = render(<App />);
+  expect(cart().queryByText(tote)).not.toBeInTheDocument();
+  expect(qty(mug)).toHaveValue(3);
+  expect(cart().getByText('Total: $38.97')).toBeInTheDocument();
+  remove(mug);
+  second.unmount();
+
+  render(<App />);
+  expect(cart().getByText('Your cart is empty.')).toBeInTheDocument();
+});
+
+test.each([
+  '{invalid',
+  '{"mug":0,"tote":-1,"notebook":1.5,"bottle":"2"}',
+  null,
+])('keeps the cart usable with invalid or blocked storage: %s', async saved => {
+  if (saved !== null) window.sessionStorage.setItem('storefront-cart', saved);
+  else
+    vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => {
+      throw new DOMException('Storage blocked', 'SecurityError');
+    });
+  render(<App />);
+  fireEvent.click(
+    screen.getByRole('button', {name: 'Add to cart: Ceramic Mug'})
+  );
+  expect((await openCart()).getByText('Total: $12.99')).toBeInTheDocument();
 });
