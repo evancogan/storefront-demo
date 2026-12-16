@@ -102,6 +102,37 @@ test('only shows products added to the cart', async () => {
   expect(cart.getByRole('spinbutton')).toHaveValue(1);
 });
 
+test('keeps the cart total in a polite status until the last item is removed', async () => {
+  render(<App />);
+  const mug = 'Ceramic Mug';
+  const tote = 'Canvas Tote Bag';
+  for (const name of [mug, tote]) {
+    fireEvent.click(screen.getByRole('button', {name: `Add to cart: ${name}`}));
+  }
+  const cart = await openCart();
+  const status = cart.getByText('Total: $36.99').parentElement;
+  expect(status).toHaveAttribute('role', 'status');
+  expect(status).toHaveAttribute('aria-atomic', 'true');
+
+  const input = cart.getByRole('spinbutton', {name: `Quantity: ${mug}`});
+  input.focus();
+  fireEvent.change(input, {target: {value: '2'}});
+  expect(status).toHaveTextContent('Total: $49.98');
+  expect(input).toHaveFocus();
+  fireEvent.change(input, {target: {value: '0'}});
+  expect(status).toHaveTextContent('Total: $49.98');
+
+  const remove = (name: string) =>
+    fireEvent.click(
+      cart.getByRole('button', {name: `Remove ${name} from cart`})
+    );
+  remove(tote);
+  expect(status).toHaveTextContent('Total: $25.98');
+  remove(mug);
+  expect(status).not.toBeInTheDocument();
+  expect(cart.getByText('Your cart is empty.')).toBeInTheDocument();
+});
+
 test('hides the total for an empty cart', async () => {
   render(<App />);
   const cart = await openCart();
